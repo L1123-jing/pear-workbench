@@ -1,0 +1,1991 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="梨子工作台">
+<meta name="theme-color" content="#FFB6C1">
+<meta name="description" content="粉色可爱多功能日常助手 - 喝水打卡、健身减脂、绘画学习、备忘录">
+
+<!-- PWA 清单与图标 -->
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+
+<!-- 全屏/启动屏配置（iOS 用） -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="梨子工作台">
+
+<title>梨子工作台 🐰</title>
+<script src="/libs/chart.js"></script>
+<script src="/libs/jspdf.js"></script>
+<script src="/libs/html2canvas.js"></script>
+<style>
+/* ===== 全局变量与重置 ===== */
+:root{
+  --pink-light:#FFB6C1; --pink:#FF8FA3; --pink-deep:#FF6B8A;
+  --pink-bg:#FFF5F7; --pink-card:#FFFFFF; --pink-soft:#FFE4EC;
+  --text:#5A4A52; --text-light:#9B8A92; --text-muted:#C4B5BC;
+  --green:#7FD8A8; --yellow:#FFD66E; --blue:#7EC8E3; --purple:#C9A9E8;
+  --shadow:0 4px 16px rgba(255,143,163,0.15);
+  --shadow-lg:0 8px 24px rgba(255,143,163,0.2);
+  --radius:16px; --radius-sm:12px; --radius-lg:24px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{font-family:var(--font);background:var(--pink-bg);color:var(--text);
+  font-size:14px;line-height:1.6;overscroll-behavior-y:none;-webkit-font-smoothing:antialiased}
+body{max-width:480px;margin:0 auto;min-height:100vh;position:relative;padding-bottom:70px}
+input,textarea,select,button{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+a{color:var(--pink-deep);text-decoration:none}
+input:focus,textarea:focus{outline:none}
+
+/* ===== 滚动条隐藏 ===== */
+::-webkit-scrollbar{width:0;height:0;display:none}
+
+/* ===== 顶部标题栏 ===== */
+.top-bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px;background:rgba(255,245,247,0.92);backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(255,182,193,0.3)}
+.top-bar .logo{display:flex;align-items:center;gap:8px}
+.top-bar .logo svg{width:36px;height:36px}
+.top-bar .logo span{font-size:18px;font-weight:700;color:var(--pink-deep)}
+.top-bar .top-actions{display:flex;gap:8px}
+.top-bar .icon-btn{width:36px;height:36px;border-radius:50%;background:var(--pink-soft);
+  display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--pink-deep)}
+
+/* ===== 页面容器 ===== */
+.page{display:none;padding:16px;animation:fadeIn 0.3s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ===== 卡片 ===== */
+.card{background:var(--pink-card);border-radius:var(--radius);padding:16px;margin-bottom:12px;
+  box-shadow:var(--shadow)}
+.card-title{font-size:16px;font-weight:700;color:var(--text);margin-bottom:12px;display:flex;
+  align-items:center;justify-content:space-between}
+.card-title .emoji{margin-right:6px}
+.card-title .more{font-size:12px;color:var(--text-light);font-weight:400}
+
+/* ===== 按钮 ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 20px;
+  border-radius:var(--radius-sm);background:var(--pink);color:#fff;font-weight:600;
+  font-size:14px;transition:transform 0.15s,box-shadow 0.15s;white-space:nowrap}
+.btn:active{transform:scale(0.96)}
+.btn-primary{background:linear-gradient(135deg,var(--pink),var(--pink-deep))}
+.btn-soft{background:var(--pink-soft);color:var(--pink-deep)}
+.btn-outline{background:transparent;border:1.5px solid var(--pink);color:var(--pink-deep)}
+.btn-block{display:flex;width:100%}
+.btn-sm{padding:6px 14px;font-size:12px;border-radius:8px}
+.btn-circle{width:48px;height:48px;border-radius:50%;padding:0}
+
+/* ===== 表单 ===== */
+.form-group{margin-bottom:12px}
+.form-label{display:block;font-size:13px;color:var(--text-light);margin-bottom:6px;font-weight:600}
+.form-input,.form-select,.form-textarea{width:100%;padding:10px 14px;border:1.5px solid var(--pink-soft);
+  border-radius:var(--radius-sm);background:#fff;font-size:14px;transition:border-color 0.2s}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--pink)}
+.form-textarea{resize:vertical;min-height:80px}
+.form-row{display:flex;gap:8px}
+.form-row>*{flex:1}
+
+/* ===== 底部 Tab 栏 ===== */
+.tab-bar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;
+  display:flex;background:rgba(255,255,255,0.95);backdrop-filter:blur(10px);
+  border-top:1px solid rgba(255,182,193,0.3);z-index:100;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+.tab-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;
+  color:var(--text-muted);font-size:10px;font-weight:600;transition:color 0.2s}
+.tab-item.active{color:var(--pink-deep)}
+.tab-item .tab-icon{font-size:22px;line-height:1}
+
+/* ===== 首页快捷卡片网格 ===== */
+.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.quick-card{background:var(--pink-card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);
+  text-align:center;transition:transform 0.15s;position:relative;overflow:hidden}
+.quick-card:active{transform:scale(0.97)}
+.quick-card .qc-icon{font-size:32px;margin-bottom:8px}
+.quick-card .qc-title{font-size:13px;font-weight:700;color:var(--text)}
+.quick-card .qc-sub{font-size:11px;color:var(--text-light);margin-top:2px}
+
+/* ===== 环形进度 ===== */
+.ring-wrap{display:flex;align-items:center;justify-content:center;padding:8px 0}
+.ring-svg{transform:rotate(-90deg)}
+.ring-bg{stroke:var(--pink-soft);fill:none}
+.ring-fg{stroke:var(--pink);fill:none;stroke-linecap:round;transition:stroke-dashoffset 0.5s}
+.ring-text{position:absolute;text-align:center}
+.ring-text .val{font-size:28px;font-weight:800;color:var(--pink-deep)}
+.ring-text .unit{font-size:12px;color:var(--text-light)}
+
+/* ===== 喝水快捷按钮 ===== */
+.water-buttons{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.water-btn{background:var(--pink-soft);border-radius:var(--radius-sm);padding:12px 4px;text-align:center;
+  font-weight:700;color:var(--pink-deep);transition:transform 0.15s}
+.water-btn:active{transform:scale(0.93)}
+.water-btn .wb-icon{font-size:22px;display:block}
+.water-btn .wb-ml{font-size:12px;margin-top:2px}
+
+/* ===== 列表项 ===== */
+.list-item{display:flex;align-items:center;padding:12px;background:#fff;border-radius:var(--radius-sm);
+  margin-bottom:8px;box-shadow:0 2px 8px rgba(255,143,163,0.08)}
+.list-item .li-icon{font-size:24px;margin-right:12px}
+.list-item .li-content{flex:1}
+.list-item .li-title{font-weight:600;font-size:14px}
+.list-item .li-sub{font-size:12px;color:var(--text-light)}
+.list-item .li-action{color:var(--pink-deep);font-size:20px;padding:4px 8px}
+
+/* ===== 弹窗 ===== */
+.modal-mask{display:none;position:fixed;inset:0;background:rgba(90,74,82,0.4);z-index:200;
+  align-items:flex-end;justify-content:center}
+.modal-mask.show{display:flex;animation:maskIn 0.2s}
+@keyframes maskIn{from{opacity:0}to{opacity:1}}
+.modal{background:#fff;width:100%;max-width:480px;border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+  padding:20px 16px calc(20px + env(safe-area-inset-bottom));max-height:85vh;overflow-y:auto;
+  animation:sheetUp 0.3s ease}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.modal-title{font-size:18px;font-weight:700;color:var(--text)}
+.modal-close{width:32px;height:32px;border-radius:50%;background:var(--pink-bg);display:flex;
+  align-items:center;justify-content:center;color:var(--text-light);font-size:18px}
+
+/* ===== 分段控制 ===== */
+.seg-control{display:flex;background:var(--pink-soft);border-radius:var(--radius-sm);padding:3px;margin-bottom:12px}
+.seg-item{flex:1;text-align:center;padding:8px;border-radius:8px;font-size:13px;font-weight:600;
+  color:var(--text-light);transition:all 0.2s}
+.seg-item.active{background:#fff;color:var(--pink-deep);box-shadow:0 2px 6px rgba(255,143,163,0.15)}
+
+/* ===== 标签 ===== */
+.tag{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;font-size:11px;
+  font-weight:600;margin:2px;background:var(--pink-soft);color:var(--pink-deep)}
+.tag-removable::after{content:' ×';opacity:0.6}
+.tag-selector{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tag-opt{padding:5px 12px;border-radius:20px;font-size:12px;background:var(--pink-bg);
+  color:var(--text-light);border:1.5px solid transparent}
+.tag-opt.selected{background:var(--pink-soft);color:var(--pink-deep);border-color:var(--pink)}
+
+/* ===== 视频卡片 ===== */
+.video-card{background:#fff;border-radius:var(--radius);overflow:hidden;margin-bottom:10px;box-shadow:var(--shadow)}
+.video-thumb{width:100%;height:160px;object-fit:cover;background:var(--pink-soft)}
+.video-info{padding:10px 12px}
+.video-title{font-size:13px;font-weight:600;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden}
+.video-meta{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.video-meta .vm-cat{font-size:11px;color:var(--pink-deep);background:var(--pink-soft);padding:2px 8px;border-radius:10px}
+.video-meta .vm-fav{font-size:18px;color:var(--text-muted)}
+.video-meta .vm-fav.on{color:var(--pink-deep)}
+
+/* ===== 色卡 ===== */
+.palette-section{margin-bottom:16px}
+.palette-section h4{font-size:13px;color:var(--text-light);margin-bottom:8px;font-weight:600}
+.color-strip{display:flex;border-radius:var(--radius-sm);overflow:hidden;height:60px;margin-bottom:8px}
+.color-cell{flex:1;position:relative;cursor:pointer;transition:transform 0.15s}
+.color-cell:active{transform:scale(0.95)}
+.color-cell .cc-hex{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:9px;
+  color:rgba(255,255,255,0.9);font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,0.3)}
+
+/* ===== 取色器 ===== */
+.color-picker-area{position:relative;width:100%;height:200px;border-radius:var(--radius);
+  overflow:hidden;background:linear-gradient(to right,#ff0000,#ffff00,#00ff00,#00ffff,#0000ff,#ff00ff,#ff0000)}
+.color-picker-area canvas{width:100%;height:100%;display:block}
+.color-preview{width:100%;height:40px;border-radius:var(--radius-sm);margin-top:8px;display:flex;
+  align-items:center;justify-content:center;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,0.3)}
+
+/* ===== 灵感库 ===== */
+.insp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.insp-card{background:#fff;border-radius:var(--radius-sm);overflow:hidden;box-shadow:var(--shadow)}
+.insp-card img{width:100%;height:120px;object-fit:cover;background:var(--pink-soft)}
+.insp-card .ic-info{padding:8px}
+.insp-card .ic-note{font-size:12px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden}
+.insp-card .ic-tags{margin-top:4px}
+
+/* ===== 备忘录 ===== */
+.folder-bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px}
+.folder-chip{white-space:nowrap;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;
+  background:var(--pink-soft);color:var(--pink-deep)}
+.folder-chip.active{background:var(--pink);color:#fff}
+.note-item{background:#fff;border-radius:var(--radius-sm);padding:12px;margin-bottom:8px;box-shadow:var(--shadow)}
+.note-item .ni-title{font-weight:700;font-size:14px;margin-bottom:4px}
+.note-item .ni-preview{font-size:12px;color:var(--text-light);display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden}
+.note-item .ni-meta{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.todo-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--pink-bg)}
+.todo-item:last-child{border:none}
+.todo-check{width:20px;height:20px;border-radius:6px;border:2px solid var(--pink-soft);flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;transition:all 0.2s}
+.todo-check.done{background:var(--pink);border-color:var(--pink)}
+.todo-text{flex:1;font-size:13px}
+.todo-text.done{text-decoration:line-through;color:var(--text-muted)}
+
+/* ===== 密码锁 ===== */
+.lock-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:60vh;padding:32px}
+.lock-screen .lock-icon{font-size:64px;margin-bottom:16px}
+.lock-screen .lock-title{font-size:18px;font-weight:700;margin-bottom:20px;color:var(--text)}
+.pin-input{display:flex;gap:10px;margin-bottom:24px}
+.pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--pink);transition:all 0.2s}
+.pin-dot.filled{background:var(--pink)}
+.pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:240px}
+.pin-key{height:48px;border-radius:var(--radius-sm);background:var(--pink-soft);font-size:20px;
+  font-weight:700;color:var(--pink-deep);display:flex;align-items:center;justify-content:center}
+.pin-key:active{background:var(--pink)}
+
+/* ===== 统计数字 ===== */
+.stat-row{display:flex;gap:8px;margin-bottom:12px}
+.stat-box{flex:1;background:var(--pink-bg);border-radius:var(--radius-sm);padding:12px;text-align:center}
+.stat-box .sb-val{font-size:22px;font-weight:800;color:var(--pink-deep)}
+.stat-box .sb-label{font-size:11px;color:var(--text-light);margin-top:2px}
+
+/* ===== Toast ===== */
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:rgba(90,74,82,0.92);color:#fff;padding:10px 24px;border-radius:24px;font-size:13px;
+  z-index:300;opacity:0;transition:all 0.3s;pointer-events:none;max-width:90%;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ===== 空状态 ===== */
+.empty{text-align:center;padding:40px 20px;color:var(--text-muted)}
+.empty .emoji{font-size:48px;margin-bottom:8px;opacity:0.6}
+.empty .text{font-size:13px}
+
+/* ===== 图表容器 ===== */
+.chart-wrap{position:relative;height:200px;margin:8px 0}
+
+/* ===== 搜索框 ===== */
+.search-bar{display:flex;gap:8px;margin-bottom:12px}
+.search-bar input{flex:1;padding:10px 14px;border:1.5px solid var(--pink-soft);border-radius:24px;
+  background:#fff;font-size:13px}
+.search-bar input:focus{border-color:var(--pink)}
+
+/* ===== 浮动按钮 ===== */
+.fab{position:fixed;bottom:84px;right:20px;width:52px;height:52px;border-radius:50%;
+  background:linear-gradient(135deg,var(--pink),var(--pink-deep));color:#fff;font-size:28px;
+  display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-lg);z-index:90;
+  transition:transform 0.15s}
+.fab:active{transform:scale(0.92)}
+
+/* ===== 排便颜色选择 ===== */
+.color-pick{display:flex;gap:8px;flex-wrap:wrap}
+.color-pick .cp-item{width:36px;height:36px;border-radius:50%;border:3px solid transparent;transition:all 0.15s}
+.color-pick .cp-item.selected{border-color:var(--pink);transform:scale(1.1)}
+
+/* ===== 布里斯托类型 ===== */
+ bristol-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.bristol-opt{padding:8px 4px;text-align:center;border-radius:8px;background:var(--pink-bg);
+  font-size:11px;font-weight:600;color:var(--text-light);border:1.5px solid transparent}
+.bristol-opt.selected{background:var(--pink-soft);color:var(--pink-deep);border-color:var(--pink)}
+
+/* ===== 设置项 ===== */
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:14px 12px;
+  border-bottom:1px solid var(--pink-bg)}
+.setting-row:last-child{border:none}
+.setting-row .sr-label{font-size:14px;font-weight:600}
+.setting-row .sr-desc{font-size:11px;color:var(--text-light)}
+.switch{width:44px;height:26px;border-radius:13px;background:var(--pink-soft);position:relative;transition:all 0.2s}
+.switch.on{background:var(--pink)}
+.switch::after{content:'';position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;
+  top:2px;left:2px;transition:all 0.2s;box-shadow:0 1px 3px rgba(0,0,0,0.2)}
+.switch.on::after{left:20px}
+
+.section-divider{height:1px;background:var(--pink-soft);margin:12px 0}
+
+/* ===== 提醒横幅 ===== */
+.banner{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:var(--radius-sm);
+  margin-bottom:12px;font-size:13px;font-weight:600}
+.banner-warn{background:#FFF3CD;color:#856404}
+.banner-info{background:var(--pink-soft);color:var(--pink-deep)}
+
+/* ===== 联动标识 ===== */
+.link-badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;padding:2px 6px;
+  border-radius:8px;background:var(--purple);color:#fff;font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- ===== 顶部标题栏 ===== -->
+<div class="top-bar">
+  <div class="logo" onclick="Router.go('home')">
+    <span id="topLogo"></span>
+    <span>梨子工作台</span>
+  </div>
+  <div class="top-actions">
+    <button class="icon-btn" onclick="Router.go('tags')">🏷️</button>
+    <button class="icon-btn" onclick="Router.go('settings')">⚙️</button>
+  </div>
+</div>
+
+<!-- ===== 页面容器 ===== -->
+<div id="app"></div>
+
+<!-- ===== 底部 Tab 栏 ===== -->
+<div class="tab-bar">
+  <button class="tab-item active" data-route="home" onclick="Router.go('home')">
+    <span class="tab-icon">🏠</span><span>首页</span>
+  </button>
+  <button class="tab-item" data-route="body" onclick="Router.go('body')">
+    <span class="tab-icon">💧</span><span>身体</span>
+  </button>
+  <button class="tab-item" data-route="fitness" onclick="Router.go('fitness')">
+    <span class="tab-icon">💪</span><span>健身</span>
+  </button>
+  <button class="tab-item" data-route="drawing" onclick="Router.go('drawing')">
+    <span class="tab-icon">🎨</span><span>绘画</span>
+  </button>
+  <button class="tab-item" data-route="memo" onclick="Router.go('memo')">
+    <span class="tab-icon">📝</span><span>备忘</span>
+  </button>
+</div>
+
+<!-- ===== 弹窗容器 ===== -->
+<div class="modal-mask" id="modalMask" onclick="Modal.close(event)">
+  <div class="modal" id="modalContent" onclick="event.stopPropagation()"></div>
+</div>
+
+<!-- ===== Toast ===== -->
+<div class="toast" id="toast"></div>
+
+<!-- ===== 浮动按钮 ===== -->
+<button class="fab" id="fab" style="display:none" onclick="FabAction.trigger()">+</button>
+
+<script>
+/* ============================================================
+ * 梨子工作台 - 单文件应用
+ * ============================================================ */
+
+/* ===== SVG 兔子图标 ===== */
+const RABBIT_SVG = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <!-- 床 -->
+  <rect x="8" y="68" width="84" height="22" rx="6" fill="#FFE4EC"/>
+  <rect x="8" y="64" width="84" height="8" rx="4" fill="#FFB6C1"/>
+  <!-- 枕头 -->
+  <ellipse cx="30" cy="66" rx="16" ry="6" fill="#fff" stroke="#FFD0DC" stroke-width="1.5"/>
+  <!-- 兔子身体 -->
+  <ellipse cx="45" cy="62" rx="22" ry="12" fill="#fff" stroke="#FFD0DC" stroke-width="1.5"/>
+  <!-- 兔子耳朵 -->
+  <ellipse cx="32" cy="38" rx="5" ry="14" fill="#fff" stroke="#FFD0DC" stroke-width="1.5" transform="rotate(-15 32 38)"/>
+  <ellipse cx="32" cy="38" rx="2.5" ry="10" fill="#FFB6C1" transform="rotate(-15 32 38)"/>
+  <ellipse cx="44" cy="36" rx="5" ry="14" fill="#fff" stroke="#FFD0DC" stroke-width="1.5" transform="rotate(5 44 36)"/>
+  <ellipse cx="44" cy="36" rx="2.5" ry="10" fill="#FFB6C1" transform="rotate(5 44 36)"/>
+  <!-- 兔子头 -->
+  <circle cx="38" cy="52" r="12" fill="#fff" stroke="#FFD0DC" stroke-width="1.5"/>
+  <!-- 睡帽 -->
+  <path d="M26 48 Q28 32 42 34 Q54 36 50 48 Z" fill="#FF8FA3" stroke="#FF6B8A" stroke-width="1"/>
+  <circle cx="50" cy="34" r="4" fill="#fff" stroke="#FF6B8A" stroke-width="1"/>
+  <path d="M26 48 Q34 46 50 48" stroke="#FF6B8A" stroke-width="1.5" fill="none"/>
+  <!-- 闭眼 -->
+  <path d="M33 52 Q35 54 37 52" stroke="#5A4A52" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <path d="M40 52 Q42 54 44 52" stroke="#5A4A52" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <!-- 腮红 -->
+  <circle cx="33" cy="56" r="2" fill="#FFB6C1" opacity="0.6"/>
+  <circle cx="44" cy="56" r="2" fill="#FFB6C1" opacity="0.6"/>
+  <!-- 嘴 -->
+  <path d="M37 57 Q38.5 58.5 40 57" stroke="#FF6B8A" stroke-width="1" fill="none" stroke-linecap="round"/>
+  <!-- Zzz -->
+  <text x="62" y="36" font-size="10" fill="#FF8FA3" font-weight="bold" opacity="0.7">z</text>
+  <text x="68" y="30" font-size="13" fill="#FF8FA3" font-weight="bold" opacity="0.7">z</text>
+  <text x="76" y="22" font-size="16" fill="#FF8FA3" font-weight="bold" opacity="0.7">Z</text>
+</svg>`;
+document.getElementById('topLogo').innerHTML = RABBIT_SVG;
+
+/* ===== 工具函数 ===== */
+const $ = (s, el=document) => el.querySelector(s);
+const $$ = (s, el=document) => el.querySelectorAll(s);
+const today = () => new Date().toISOString().slice(0,10);
+const now = () => new Date().toTimeString().slice(0,5);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const fmtDate = (d) => { const dt=new Date(d); return `${dt.getMonth()+1}月${dt.getDate()}日`; };
+const fmtFull = (d) => { const dt=new Date(d); return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`; };
+
+function toast(msg, dur=2000){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timer); t._timer = setTimeout(()=>t.classList.remove('show'), dur);
+}
+
+async function sha256(s){
+  const buf = new TextEncoder().encode(s);
+  const hash = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+/* ===== 数据存储层 ===== */
+const Store = {
+  KEY: 'pear_workbench',
+  data: null,
+  init(){
+    const raw = localStorage.getItem(this.KEY);
+    if(raw){ this.data = JSON.parse(raw); }
+    else {
+      this.data = {
+        settings: { passwordHash:'', waterGoal:2000, weightGoal:55, planPeriod:30,
+          planStartWeight:60, waterRemind:true, lastWaterTime:0 },
+        water: [],
+        poop: [],
+        fitness: { logs:[], body:[], meals:[] },
+        videos: { fitnessFav:[], drawingFav:[] },
+        palette: { custom:[] },
+        inspiration: [],
+        memo: { folders:[{id:'f1',name:'默认'},{id:'f2',name:'健身笔记'},{id:'f3',name:'绘画灵感'}],
+                notes:[] },
+        tags: []
+      };
+      this.save();
+    }
+  },
+  save(){ localStorage.setItem(this.KEY, JSON.stringify(this.data)); },
+  get(k){ return this.data[k]; },
+  set(k,v){ this.data[k]=v; this.save(); }
+};
+
+/* ===== 弹窗 ===== */
+const Modal = {
+  open(html){
+    $('#modalContent').innerHTML = html;
+    $('#modalMask').classList.add('show');
+  },
+  close(e){
+    if(e && e.target !== $('#modalMask')) return;
+    $('#modalMask').classList.remove('show');
+    $('#modalContent').innerHTML='';
+  },
+  closeForce(){ $('#modalMask').classList.remove('show'); $('#modalContent').innerHTML=''; }
+};
+
+/* ===== 路由 ===== */
+const Router = {
+  current:'home',
+  routes:{},
+  reg(name, fn){ this.routes[name]=fn; },
+  go(name){
+    this.current = name;
+    location.hash = '#/'+name;
+  },
+  render(){
+    const name = location.hash.replace('#/','') || 'home';
+    this.current = name;
+    if(this.routes[name]){
+      $('#app').innerHTML = this.routes[name]();
+      $$('.tab-item').forEach(t=>t.classList.toggle('active', t.dataset.route===name));
+      // FAB 控制
+      const fabRoutes = ['body','fitness','drawing','memo'];
+      $('#fab').style.display = fabRoutes.includes(name) ? 'flex' : 'none';
+      // 页面后回调
+      if(this.routes[name+'_after']) setTimeout(()=>this.routes[name+'_after'](),50);
+    } else {
+      $('#app').innerHTML = this.routes['home']();
+    }
+  }
+};
+window.addEventListener('hashchange', ()=>Router.render());
+
+/* ===== 浮动按钮动作 ===== */
+const FabAction = {
+  trigger(){
+    const r = Router.current;
+    if(r==='body') Body.openPoopModal();
+    else if(r==='fitness') Fitness.openLogModal();
+    else if(r==='drawing') Drawing.openInspModal();
+    else if(r==='memo') Memo.openNoteModal();
+  }
+};
+
+/* ===== 视频数据库 ===== */
+const VideoDB = {
+  fitness: [
+    {id:'BV1GJ411x7h7',title:'30分钟居家有氧燃脂训练 无需器械',cat:'有氧',thumb:'https://i0.hdslb.com/bfs/archive/f1c0f0b0a0a0a0a0a0a0a0a0a0a0a0a0.jpg'},
+    {id:'BV1x411c7mD',title:'帕梅拉10分钟全身燃脂 高强度',cat:'有氧',thumb:''},
+    {id:'BV1vV411f7tJ',title:'15分钟HIIT高强度间歇训练',cat:'有氧',thumb:''},
+    {id:'BV1L4411c7gT',title:'零基础瑜伽入门 全身拉伸放松',cat:'瑜伽',thumb:''},
+    {id:'BV1Ht411G7js',title:'20分钟力量训练 哑铃全身',cat:'力量训练',thumb:''},
+    {id:'BV1WV411f7wJ',title:'居家减脂操 趣味燃脂30分钟',cat:'居家减脂',thumb:''},
+    {id:'BV1cJ411c7Nk',title:'核心训练10分钟 马甲线养成',cat:'力量训练',thumb:''},
+    {id:'BV1Ep4y1e7L4',title:'晨间瑜伽15分钟 提神醒脑',cat:'瑜伽',thumb:''},
+    {id:'BV1qA411i7Kz',title:'臀腿训练 居家翘臀',cat:'力量训练',thumb:''},
+    {id:'BV17V411a7pB',title:'20分钟有氧舞蹈 快乐减肥',cat:'有氧',thumb:''},
+    {id:'BV1Dz4y1R7gP',title:'拉伸放松10分钟 运动后必备',cat:'瑜伽',thumb:''},
+    {id:'BV1fa411v7Hd',title:'Tabata4分钟极速燃脂',cat:'有氧',thumb:''},
+    {id:'BV1XV411f7QJ',title:'手臂训练 拜拜肉克星',cat:'力量训练',thumb:''},
+    {id:'BV1tg411j7Lk',title:'普拉提核心训练30分钟',cat:'力量训练',thumb:''},
+    {id:'BV1np4y1U7Yd',title:'睡前瑜伽助眠放松',cat:'瑜伽',thumb:''},
+  ],
+  drawing: [
+    {id:'BV1xs411k7yW',title:'零基础素描入门 几何体画法',cat:'素描',thumb:''},
+    {id:'BV1Ls411N7yf',title:'水彩入门教程 基础技法',cat:'水彩',thumb:''},
+    {id:'BV1JE411Y7iB',title:'板绘入门 数位板基础使用',cat:'板绘',thumb:''},
+    {id:'BV1WV411f7uN',title:'插画教程 人物面部画法',cat:'插画',thumb:''},
+    {id:'BV1HJ411c7mK',title:'厚涂教程 光影基础',cat:'厚涂',thumb:''},
+    {id:'BV1Yp4y1Q7tC',title:'素描静物 苹果画法详解',cat:'素描',thumb:''},
+    {id:'BV1T54y1S7Gd',title:'水彩风景 天空云朵画法',cat:'水彩',thumb:''},
+    {id:'BV1Dz4y1R7Fg',title:'板绘上色技巧 肤色画法',cat:'板绘',thumb:''},
+    {id:'BV1Nf4y1e7Xy',title:'插画构图技巧 画面布局',cat:'插画',thumb:''},
+    {id:'BV1cV411f7YJ',title:'厚涂人物 衣褶画法',cat:'厚涂',thumb:''},
+    {id:'BV1xi4y1R7Kj',title:'素描人像 五官比例',cat:'素描',thumb:''},
+    {id:'BV1qp4y1W7Xt',title:'水彩花卉 玫瑰画法',cat:'水彩',thumb:''},
+    {id:'BV1ng411j7Hc',title:'板绘线稿技巧 勾线方法',cat:'板绘',thumb:''},
+    {id:'BV1JZ4y1A7Fm',title:'插画色彩搭配 配色方法',cat:'插画',thumb:''},
+    {id:'BV1dt411G7Vf',title:'厚涂头像完整过程',cat:'厚涂',thumb:''},
+  ],
+  getBiliUrl(id){ return `https://www.bilibili.com/video/${id}`; }
+};
+
+/* ===== 内置色卡 ===== */
+const Palettes = {
+  '马卡龙': ['#FFB5C5','#FFD6E0','#C8A2C8','#B5C7D3','#A8D8B9','#F7D794','#F8A5A5','#A8C8E8'],
+  '复古': ['#8B4513','#CD853F','#D2691E','#A0522D','#DEB887','#F5DEB3','#BC8F8F','#D4A373'],
+  '莫兰迪': ['#A8A4A0','#B5AFA6','#C4B9A8','#D1C7B7','#A8B5A0','#B0A8A0','#CAB8A8','#D4C5B0'],
+  '国风': ['#C8472D','#E89B3F','#F4D03F','#8FB339','#5B8C5A','#3A6B8C','#6B4E8C','#8C3A5B'],
+};
+
+/* ============================================================
+ * 模块：首页
+ * ============================================================ */
+const Home = {
+  render(){
+    const s = Store.get('settings');
+    const water = Store.get('water');
+    const todayWater = water.filter(w=>w.date===today()).reduce((a,b)=>a+b.amount,0);
+    const pct = s.waterGoal ? Math.min(100, Math.round(todayWater/s.waterGoal*100)) : 0;
+    const memos = Store.get('memo').notes;
+    const todos = memos.flatMap(n=>(n.todos||[])).filter(t=>!t.done).length;
+    const fitnessLogs = Store.get('fitness').logs;
+    const todayLog = fitnessLogs.filter(l=>l.date===today());
+
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const installDismissed = localStorage.getItem('pear_install_dismissed') === '1';
+
+    return `
+    <div class="page active">
+      ${!isStandalone && !installDismissed ? `
+      <!-- 安装提示 -->
+      <div class="card" style="background:linear-gradient(135deg,#FFE4EC,#FFF0F3);border:1.5px solid #FFB6C1">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+          <div style="width:48px;height:48px;flex-shrink:0">${RABBIT_SVG}</div>
+          <div>
+            <div style="font-size:15px;font-weight:700;color:var(--pink-deep)">添加到手机桌面 📱</div>
+            <div style="font-size:12px;color:var(--text-light);margin-top:2px">像原生 App 一样一键打开，离线也能用</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-sm btn-primary" id="installBtn" style="flex:1" onclick="Home.installPwa()">一键安装</button>
+          <button class="btn btn-sm btn-soft" style="flex:1" onclick="Home.dismissInstall()">暂不需要</button>
+        </div>
+        <p id="iosInstallTip" style="display:none;font-size:11px;color:var(--text-light);margin-top:8px;line-height:1.5">
+          💡 iPhone 用户：点击 Safari 底部「分享」按钮，再选择「添加到主屏幕」即可。
+        </p>
+      </div>` : ''}
+
+      <!-- 欢迎卡片 -->
+      <div class="card" style="background:linear-gradient(135deg,#FFB6C1,#FF8FA3);color:#fff;border:none">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="width:60px;height:60px;flex-shrink:0">${RABBIT_SVG}</div>
+          <div>
+            <div style="font-size:18px;font-weight:800">梨子工作台 🍐</div>
+            <div style="font-size:12px;opacity:0.9;margin-top:2px">${this.greeting()}，今天也要加油哦～</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 缺水提醒 -->
+      ${this.checkWaterReminder()}
+
+      <!-- 快捷卡片网格 -->
+      <div class="quick-grid">
+        <div class="quick-card" onclick="Router.go('body')">
+          <div class="qc-icon">💧</div>
+          <div class="qc-title">喝水打卡</div>
+          <div class="qc-sub">${todayWater}/${s.waterGoal}ml</div>
+        </div>
+        <div class="quick-card" onclick="Router.go('body')">
+          <div class="qc-icon">🚽</div>
+          <div class="qc-title">排便记录</div>
+          <div class="qc-sub">今日健康追踪</div>
+        </div>
+        <div class="quick-card" onclick="Router.go('fitness')">
+          <div class="qc-icon">💪</div>
+          <div class="qc-title">健身打卡</div>
+          <div class="qc-sub">今日${todayLog.length}次运动</div>
+        </div>
+        <div class="quick-card" onclick="Router.go('memo')">
+          <div class="qc-icon">📝</div>
+          <div class="qc-title">速记备忘</div>
+          <div class="qc-sub">${todos}项待办</div>
+        </div>
+      </div>
+
+      <!-- 今日喝水进度 -->
+      <div class="card">
+        <div class="card-title"><span><span class="emoji">💧</span>今日饮水</span><span class="more" onclick="Router.go('body')">详情 ›</span></div>
+        <div class="ring-wrap" style="position:relative">
+          <svg class="ring-svg" width="140" height="140">
+            <circle class="ring-bg" cx="70" cy="70" r="60" stroke-width="12"/>
+            <circle class="ring-fg" cx="70" cy="70" r="60" stroke-width="12"
+              stroke-dasharray="${2*Math.PI*60}" stroke-dashoffset="${2*Math.PI*60*(1-pct/100)}"/>
+          </svg>
+          <div class="ring-text" style="top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+            <div class="val">${todayWater}</div>
+            <div class="unit">/ ${s.waterGoal}ml (${pct}%)</div>
+          </div>
+        </div>
+        <div class="water-buttons">
+          <button class="water-btn" onclick="Home.addWater(100)"><span class="wb-icon">🥛</span><span class="wb-ml">+100</span></button>
+          <button class="water-btn" onclick="Home.addWater(200)"><span class="wb-icon">☕</span><span class="wb-ml">+200</span></button>
+          <button class="water-btn" onclick="Home.addWater(300)"><span class="wb-icon">🍵</span><span class="wb-ml">+300</span></button>
+          <button class="water-btn" onclick="Home.addWater(500)"><span class="wb-icon">🥤</span><span class="wb-ml">+500</span></button>
+        </div>
+      </div>
+
+      <!-- 今日待办 -->
+      <div class="card">
+        <div class="card-title"><span><span class="emoji">📋</span>今日待办</span><span class="more" onclick="Router.go('memo')">全部 ›</span></div>
+        ${this.renderTodos()}
+      </div>
+
+      <!-- 数据统计概览 -->
+      <div class="card">
+        <div class="card-title"><span><span class="emoji">📊</span>数据概览</span></div>
+        <div class="stat-row">
+          <div class="stat-box"><div class="sb-val">${water.length}</div><div class="sb-label">饮水记录</div></div>
+          <div class="stat-box"><div class="sb-val">${Store.get('poop').length}</div><div class="sb-label">排便记录</div></div>
+          <div class="stat-box"><div class="sb-val">${fitnessLogs.length}</div><div class="sb-label">运动次数</div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-box"><div class="sb-val">${Store.get('inspiration').length}</div><div class="sb-label">灵感素材</div></div>
+          <div class="stat-box"><div class="sb-val">${memos.length}</div><div class="sb-label">备忘笔记</div></div>
+          <div class="stat-box"><div class="sb-val">${Store.get('tags').length}</div><div class="sb-label">标签数</div></div>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+    </div>`;
+  },
+  greeting(){
+    const h = new Date().getHours();
+    if(h<6) return '夜深了';
+    if(h<12) return '早上好';
+    if(h<14) return '中午好';
+    if(h<18) return '下午好';
+    return '晚上好';
+  },
+  checkWaterReminder(){
+    const s = Store.get('settings');
+    if(!s.waterRemind) return '';
+    const water = Store.get('water');
+    const todayList = water.filter(w=>w.date===today());
+    if(todayList.length===0 && new Date().getHours()>=10){
+      return `<div class="banner banner-warn">⚠️ 今天还没喝水哦，记得补充水分～</div>`;
+    }
+    const last = todayList[todayList.length-1];
+    if(last){
+      const lastTime = new Date(last.date+'T'+last.time).getTime();
+      const diff = Date.now() - lastTime;
+      if(diff > 2*3600*1000){
+        return `<div class="banner banner-warn">⚠️ 已超过2小时没喝水了，该补水啦～</div>`;
+      }
+    }
+    return '';
+  },
+  renderTodos(){
+    const notes = Store.get('memo').notes;
+    const todos = notes.flatMap(n=>(n.todos||[]).map(t=>({...t, noteTitle:n.title, noteId:n.id}))).filter(t=>!t.done);
+    if(todos.length===0) return '<div class="empty"><div class="emoji">🎉</div><div class="text">暂无待办，太棒了！</div></div>';
+    return todos.slice(0,5).map(t=>`
+      <div class="todo-item">
+        <div class="todo-check" onclick="Home.toggleTodo('${t.noteId}','${t.id}')"></div>
+        <div class="todo-text">${t.text}</div>
+        <span style="font-size:11px;color:var(--text-muted)">${t.noteTitle}</span>
+      </div>`).join('');
+  },
+  toggleTodo(noteId, todoId){
+    const memo = Store.get('memo');
+    const note = memo.notes.find(n=>n.id===noteId);
+    if(note){
+      const todo = note.todos.find(t=>t.id===todoId);
+      if(todo){ todo.done = !todo.done; Store.set('memo',memo); Router.render(); }
+    }
+  },
+  addWater(ml){
+    const water = Store.get('water');
+    water.push({date:today(), time:now(), amount:ml});
+    Store.set('water', water);
+    Store.data.settings.lastWaterTime = Date.now(); Store.save();
+    toast(`已记录 ${ml}ml 💧`);
+    Router.render();
+  },
+  installPwa(){
+    if (Home.deferredPrompt) {
+      Home.deferredPrompt.prompt();
+      Home.deferredPrompt.userChoice.then(choice => {
+        if (choice.outcome === 'accepted') {
+          toast('正在安装...');
+        }
+        Home.deferredPrompt = null;
+      });
+    } else {
+      // iOS 或不支持 beforeinstallprompt，显示手动提示
+      const tip = document.getElementById('iosInstallTip');
+      if (tip) tip.style.display = 'block';
+      toast('请按提示手动添加到主屏幕');
+    }
+  },
+  dismissInstall(){
+    localStorage.setItem('pear_install_dismissed', '1');
+    Router.render();
+  }
+};
+
+// 监听 PWA 安装事件
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  Home.deferredPrompt = e;
+});
+
+/* ============================================================
+ * 模块1：身体日常打卡
+ * ============================================================ */
+const Body = {
+  tab:'water',
+  locked:false,
+  render(){
+    const s = Store.get('settings');
+    // 密码锁
+    if(s.passwordHash && !this.locked){
+      this.locked = true;
+      return this.renderLock();
+    }
+    this.locked = false;
+    return `
+    <div class="page active">
+      <div class="seg-control">
+        <div class="seg-item ${this.tab==='water'?'active':''}" onclick="Body.switchTab('water')">💧 喝水</div>
+        <div class="seg-item ${this.tab==='poop'?'active':''}" onclick="Body.switchTab('poop')">🚽 排便</div>
+        <div class="seg-item ${this.tab==='stat'?'active':''}" onclick="Body.switchTab('stat')">📊 统计</div>
+      </div>
+      ${this.tab==='water' ? this.renderWater() : ''}
+      ${this.tab==='poop' ? this.renderPoop() : ''}
+      ${this.tab==='stat' ? this.renderStat() : ''}
+    </div>`;
+  },
+  renderLock(){
+    return `
+    <div class="page active">
+      <div class="lock-screen">
+        <div class="lock-icon">🔒</div>
+        <div class="lock-title">请输入密码</div>
+        <div class="pin-input" id="pinDots">
+          <div class="pin-dot"></div><div class="pin-dot"></div>
+          <div class="pin-dot"></div><div class="pin-dot"></div>
+        </div>
+        <div class="pin-pad">
+          ${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="pin-key" onclick="Body.pinInput('${n}')">${n}</button>`).join('')}
+          <button class="pin-key" onclick="Body.pinClear()">清</button>
+          <button class="pin-key" onclick="Body.pinInput('0')">0</button>
+          <button class="pin-key" onclick="Body.pinBack()">⌫</button>
+        </div>
+      </div>
+    </div>`;
+  },
+  pinBuf:'',
+  async pinInput(n){
+    if(this.pinBuf.length>=4) return;
+    this.pinBuf += n;
+    this.updatePinDots();
+    if(this.pinBuf.length===4){
+      const hash = await sha256(this.pinBuf);
+      if(hash === Store.data.settings.passwordHash){
+        this.locked=false; this.pinBuf=''; Router.render();
+      } else {
+        toast('密码错误'); this.pinBuf=''; setTimeout(()=>this.updatePinDots(),300);
+      }
+    }
+  },
+  pinBack(){ this.pinBuf=this.pinBuf.slice(0,-1); this.updatePinDots(); },
+  pinClear(){ this.pinBuf=''; this.updatePinDots(); },
+  updatePinDots(){
+    $$('#pinDots .pin-dot').forEach((d,i)=>d.classList.toggle('filled', i<this.pinBuf.length));
+  },
+  switchTab(t){ this.tab=t; Router.render(); },
+  renderWater(){
+    const s = Store.get('settings');
+    const water = Store.get('water');
+    const todayWater = water.filter(w=>w.date===today()).reduce((a,b)=>a+b.amount,0);
+    const pct = Math.min(100, Math.round(todayWater/s.waterGoal*100));
+    const todayList = water.filter(w=>w.date===today()).reverse();
+    return `
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">💧</span>今日饮水</span>
+        <span class="more" onclick="Body.openGoalModal()">目标 ${s.waterGoal}ml ⚙</span></div>
+      <div class="ring-wrap" style="position:relative">
+        <svg class="ring-svg" width="150" height="150">
+          <circle class="ring-bg" cx="75" cy="75" r="65" stroke-width="13"/>
+          <circle class="ring-fg" cx="75" cy="75" r="65" stroke-width="13"
+            stroke-dasharray="${2*Math.PI*65}" stroke-dashoffset="${2*Math.PI*65*(1-pct/100)}"/>
+        </svg>
+        <div class="ring-text" style="top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center">
+          <div class="val">${todayWater}</div><div class="unit">/ ${s.waterGoal}ml · ${pct}%</div>
+        </div>
+      </div>
+      <div class="water-buttons">
+        <button class="water-btn" onclick="Body.addWater(100)"><span class="wb-icon">🥛</span><span class="wb-ml">+100</span></button>
+        <button class="water-btn" onclick="Body.addWater(200)"><span class="wb-icon">☕</span><span class="wb-ml">+200</span></button>
+        <button class="water-btn" onclick="Body.addWater(300)"><span class="wb-icon">🍵</span><span class="wb-ml">+300</span></button>
+        <button class="water-btn" onclick="Body.addWater(500)"><span class="wb-icon">🥤</span><span class="wb-ml">+500</span></button>
+      </div>
+      <button class="btn btn-soft btn-block" onclick="Body.openCustomWater()">✏️ 自定义饮水量</button>
+    </div>
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">📋</span>今日记录</span></div>
+      ${todayList.length===0 ? '<div class="empty"><div class="emoji">💧</div><div class="text">今天还没喝水，快打卡吧～</div></div>' :
+        todayList.map(w=>`<div class="list-item"><div class="li-icon">💧</div><div class="li-content"><div class="li-title">${w.amount}ml</div><div class="li-sub">${w.time}</div></div><div class="li-action" onclick="Body.delWater('${w.date}','${w.time}')">🗑</div></div>`).join('')}
+    </div>`;
+  },
+  renderPoop(){
+    const poop = Store.get('poop');
+    const todayList = poop.filter(p=>p.date===today()).reverse();
+    const allList = poop.slice().reverse().slice(0,10);
+    return `
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">🚽</span>排便记录</span>
+        <button class="btn btn-sm btn-primary" onclick="Body.openPoopModal()">+ 记录</button></div>
+      ${todayList.length===0 ? '<div class="empty"><div class="emoji">🚽</div><div class="text">今日暂无记录</div></div>' :
+        todayList.map(p=>`<div class="list-item"><div class="li-icon">${this.poopEmoji(p.consistency)}</div><div class="li-content"><div class="li-title">${p.time} · ${this.bristolName(p.consistency)}</div><div class="li-sub">${this.colorName(p.color)}${p.discomfort?' · 有不适':''}${p.note?' · '+p.note:''}</div></div></div>`).join('')}
+    </div>
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">📅</span>最近记录</span></div>
+      ${allList.length===0 ? '<div class="empty"><div class="emoji">📝</div><div class="text">暂无记录</div></div>' :
+        allList.map(p=>`<div class="list-item"><div class="li-icon">${this.poopEmoji(p.consistency)}</div><div class="li-content"><div class="li-title">${fmtDate(p.date)} ${p.time}</div><div class="li-sub">${this.bristolName(p.consistency)} · ${this.colorName(p.color)}</div></div><div class="li-action" onclick="Body.delPoop('${p.date}','${p.time}')">🗑</div></div>`).join('')}
+    </div>`;
+  },
+  renderStat(){
+    const water = Store.get('water');
+    const poop = Store.get('poop');
+    return `
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">📊</span>饮水统计</span></div>
+      <div class="seg-control" style="margin-top:0">
+        <div class="seg-item active" onclick="Body.renderWaterChart('week')">本周</div>
+        <div class="seg-item" onclick="Body.renderWaterChart('month')">本月</div>
+      </div>
+      <div class="chart-wrap"><canvas id="waterChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">📊</span>排便统计</span></div>
+      <div class="chart-wrap"><canvas id="poopChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">📈</span>健康分析</span></div>
+      ${this.healthAnalysis()}
+    </div>`;
+  },
+  healthAnalysis(){
+    const water = Store.get('water');
+    const poop = Store.get('poop');
+    const last7Water = this.getLast7DaysWater(water);
+    const avgWater = Math.round(last7Water.reduce((a,b)=>a+b,0)/7);
+    const weekPoop = poop.filter(p=>{const d=new Date(p.date);const w=new Date();w.setDate(w.getDate()-7);return d>=w;}).length;
+    let advice = '';
+    if(avgWater < 1500) advice += '💧 饮水量偏低，建议每天至少1500ml\n';
+    else advice += '💧 饮水量达标，继续保持～\n';
+    if(weekPoop < 3) advice += '🚽 本周排便偏少，注意多吃蔬果多运动\n';
+    else if(weekPoop > 10) advice += '🚽 本周排便偏多，注意肠胃健康\n';
+    else advice += '🚽 排便频率正常\n';
+    const hardPoop = poop.filter(p=>p.consistency<=2).length;
+    if(poop.length>0 && hardPoop/poop.length>0.4) advice += '⚠️ 便便偏硬，可能便秘，多喝水多吃纤维';
+    return `<div style="font-size:13px;line-height:2;white-space:pre-line">${advice}</div>
+    <div class="stat-row" style="margin-top:12px">
+      <div class="stat-box"><div class="sb-val">${avgWater}</div><div class="sb-label">日均饮水ml</div></div>
+      <div class="stat-box"><div class="sb-val">${weekPoop}</div><div class="sb-label">本周排便</div></div>
+    </div>`;
+  },
+  getLast7DaysWater(water){
+    const days=[];
+    for(let i=6;i>=0;i--){
+      const d=new Date(); d.setDate(d.getDate()-i);
+      const ds=fmtFull(d);
+      days.push(water.filter(w=>w.date===ds).reduce((a,b)=>a+b.amount,0));
+    }
+    return days;
+  },
+  poopEmoji(c){ return ['🟫','🟤','🪵','🌭','🌽','🟢','💧'][parseInt(c)-1]||'🚽'; },
+  bristolName(c){ return ['硬球状','块状','干裂状','光滑条状','软块状','糊状','水状'][parseInt(c)-1]||'未知'; },
+  colorName(c){ return {brown:'棕色',dark:'深褐',yellow:'黄色',green:'绿色',black:'黑色',red:'红色'}[c]||'未知'; },
+  addWater(ml){
+    const water = Store.get('water');
+    water.push({date:today(), time:now(), amount:ml});
+    Store.set('water', water);
+    Store.data.settings.lastWaterTime = Date.now(); Store.save();
+    toast(`已记录 ${ml}ml 💧`);
+    Router.render();
+  },
+  delWater(d,t){
+    if(!confirm('删除这条记录？')) return;
+    let water = Store.get('water');
+    water = water.filter(w=>!(w.date===d && w.time===t));
+    Store.set('water', water);
+    Router.render();
+  },
+  delPoop(d,t){
+    if(!confirm('删除这条记录？')) return;
+    let poop = Store.get('poop');
+    poop = poop.filter(p=>!(p.date===d && p.time===t));
+    Store.set('poop', poop);
+    Router.render();
+  },
+  openGoalModal(){
+    const s = Store.get('settings');
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">设置每日饮水目标</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <div class="form-group">
+        <label class="form-label">每日目标(ml)</label>
+        <div class="form-row">
+          <button class="btn ${s.waterGoal===1500?'btn-primary':'btn-soft'} btn-sm" onclick="Body.setGoal(1500)">1500ml</button>
+          <button class="btn ${s.waterGoal===2000?'btn-primary':'btn-soft'} btn-sm" onclick="Body.setGoal(2000)">2000ml</button>
+          <button class="btn ${s.waterGoal===2500?'btn-primary':'btn-soft'} btn-sm" onclick="Body.setGoal(2500)">2500ml</button>
+          <button class="btn ${s.waterGoal===3000?'btn-primary':'btn-soft'} btn-sm" onclick="Body.setGoal(3000)">3000ml</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">自定义</label>
+        <div class="form-row">
+          <input type="number" class="form-input" id="customGoal" placeholder="输入ml数" value="${s.waterGoal}">
+          <button class="btn btn-primary" onclick="Body.setGoal(parseInt(document.getElementById('customGoal').value))">设置</button>
+        </div>
+      </div>`);
+  },
+  setGoal(ml){
+    if(!ml || ml<100) { toast('请输入有效数值'); return; }
+    Store.data.settings.waterGoal = ml; Store.save();
+    Modal.closeForce(); toast('目标已更新'); Router.render();
+  },
+  openCustomWater(){
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">自定义饮水量</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <div class="form-group">
+        <label class="form-label">饮水量(ml)</label>
+        <input type="number" class="form-input" id="customWater" placeholder="如 350" autofocus>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="Body.submitCustomWater()">确认记录</button>`);
+  },
+  submitCustomWater(){
+    const ml = parseInt($('#customWater').value);
+    if(!ml || ml<1) { toast('请输入有效数值'); return; }
+    Modal.closeForce(); this.addWater(ml);
+  },
+  openPoopModal(){
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">🚽 排便记录</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <div class="form-group">
+        <label class="form-label">时间</label>
+        <div class="form-row">
+          <input type="date" class="form-input" id="poopDate" value="${today()}">
+          <input type="time" class="form-input" id="poopTime" value="${now()}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">软硬程度（布里斯托大便分类法）</label>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+          ${[1,2,3,4,5,6,7].map(i=>`<div class="bristol-opt" data-b="${i}" onclick="Body.selectBristol(${i})">${this.poopEmoji(i)}<br>${this.bristolName(i)}</div>`).join('')}
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">颜色</label>
+        <div class="color-pick" id="poopColor">
+          <div class="cp-item" data-c="brown" style="background:#8B4513" onclick="Body.selectColor(this)"></div>
+          <div class="cp-item" data-c="dark" style="background:#4A2C17" onclick="Body.selectColor(this)"></div>
+          <div class="cp-item" data-c="yellow" style="background:#DAA520" onclick="Body.selectColor(this)"></div>
+          <div class="cp-item" data-c="green" style="background:#556B2F" onclick="Body.selectColor(this)"></div>
+          <div class="cp-item" data-c="black" style="background:#1a1a1a" onclick="Body.selectColor(this)"></div>
+          <div class="cp-item" data-c="red" style="background:#C0392B" onclick="Body.selectColor(this)"></div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">有无不适</label>
+        <div class="form-row">
+          <button class="btn btn-soft btn-sm" id="discomfortNo" onclick="Body.setDiscomfort(false)">无不适</button>
+          <button class="btn btn-soft btn-sm" id="discomfortYes" onclick="Body.setDiscomfort(true)">有不适</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">备注（可关联备忘录）</label>
+        <textarea class="form-textarea" id="poopNote" placeholder="如：吃了辣的、肚子疼..."></textarea>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="Body.submitPoop()">保存记录</button>`);
+    this.poopData={consistency:4,color:'brown',discomfort:false};
+    setTimeout(()=>{ this.selectBristol(4); this.selectColor($('#poopColor .cp-item')); },50);
+  },
+  selectBristol(i){
+    this.poopData.consistency=i;
+    $$('.bristol-opt').forEach(b=>b.classList.toggle('selected', parseInt(b.dataset.b)===i));
+  },
+  selectColor(el){
+    this.poopData.color=el.dataset.c;
+    $$('#poopColor .cp-item').forEach(c=>c.classList.remove('selected'));
+    el.classList.add('selected');
+  },
+  setDiscomfort(v){
+    this.poopData.discomfort=v;
+    $('#discomfortNo').classList.toggle('btn-primary',!v);
+    $('#discomfortNo').classList.toggle('btn-soft',v);
+    $('#discomfortYes').classList.toggle('btn-primary',v);
+    $('#discomfortYes').classList.toggle('btn-soft',!v);
+  },
+  submitPoop(){
+    const d=$('#poopDate').value, t=$('#poopTime').value, note=$('#poopNote').value;
+    const poop = Store.get('poop');
+    poop.push({date:d, time:t, consistency:this.poopData.consistency, color:this.poopData.color,
+      discomfort:this.poopData.discomfort, note:note});
+    Store.set('poop', poop);
+    Modal.closeForce(); toast('记录成功 🚽'); Router.render();
+  },
+  renderWaterChartAfter(){
+    this.renderWaterChart('week');
+    this.renderPoopChart();
+  },
+  renderWaterChart(period){
+    const water = Store.get('water');
+    const days = period==='week'?7:30;
+    const labels=[], data=[];
+    for(let i=days-1;i>=0;i--){
+      const d=new Date(); d.setDate(d.getDate()-i);
+      const ds=fmtFull(d);
+      labels.push(`${d.getMonth()+1}/${d.getDate()}`);
+      data.push(water.filter(w=>w.date===ds).reduce((a,b)=>a+b.amount,0));
+    }
+    const ctx=$('#waterChart'); if(!ctx) return;
+    if(ctx._chart) ctx._chart.destroy();
+    ctx._chart = new Chart(ctx, {
+      type:'bar',
+      data:{labels, datasets:[{label:'饮水量(ml)', data, backgroundColor:'#FFB6C1', borderRadius:6}]},
+      options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+        scales:{y:{beginAtZero:true,ticks:{color:'#9B8A92'}},x:{ticks:{color:'#9B8A92'}}}}
+    });
+  },
+  renderPoopChart(){
+    const poop = Store.get('poop');
+    const last30 = poop.filter(p=>{const d=new Date(p.date);const w=new Date();w.setDate(w.getDate()-30);return d>=w;});
+    const counts = [0,0,0,0,0,0,0];
+    last30.forEach(p=>counts[parseInt(p.consistency)-1]++);
+    const ctx=$('#poopChart'); if(!ctx) return;
+    if(ctx._chart) ctx._chart.destroy();
+    ctx._chart = new Chart(ctx, {
+      type:'doughnut',
+      data:{labels:['硬球','块状','干裂','光滑条','软块','糊状','水状'],
+        datasets:[{data:counts, backgroundColor:['#8B4513','#A0522D','#D2691E','#7FD8A8','#FFD66E','#FFB6C1','#7EC8E3']}]},
+      options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{font:{size:10}}}}}
+    });
+  }
+};
+
+/* ============================================================
+ * 模块2：减肥&健身专区
+ * ============================================================ */
+const Fitness = {
+  tab:'log',
+  render(){
+    return `
+    <div class="page active">
+      <div class="seg-control">
+        <div class="seg-item ${this.tab==='log'?'active':''}" onclick="Fitness.switchTab('log')">💪 打卡</div>
+        <div class="seg-item ${this.tab==='plan'?'active':''}" onclick="Fitness.switchTab('plan')">🎯 减脂</div>
+        <div class="seg-item ${this.tab==='video'?'active':''}" onclick="Fitness.switchTab('video')">📹 视频</div>
+        <div class="seg-item ${this.tab==='body'?'active':''}" onclick="Fitness.switchTab('body')">⚖ 体重</div>
+      </div>
+      ${this.tab==='log' ? this.renderLog() : ''}
+      ${this.tab==='plan' ? this.renderPlan() : ''}
+      ${this.tab==='video' ? this.renderVideo() : ''}
+      ${this.tab==='body' ? this.renderBody() : ''}
+    </div>`;
+  },
+  switchTab(t){ this.tab=t; Router.render(); },
+  renderLog(){
+    const logs = Store.get('fitness').logs;
+    const todayLogs = logs.filter(l=>l.date===today()).reverse();
+    const allLogs = logs.slice().reverse().slice(0,15);
+    const todayCal = todayLogs.reduce((a,b)=>a+(b.calories||0),0);
+    return `
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">💪</span>今日运动</span>
+        <button class="btn btn-sm btn-primary" onclick="Fitness.openLogModal()">+ 打卡</button></div>
+      <div class="stat-row">
+        <div class="stat-box"><div class="sb-val">${todayLogs.length}</div><div class="sb-label">运动次数</div></div>
+        <div class="stat-box"><div class="sb-val">${todayCal}</div><div class="sb-label">消耗热量kcal</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">📋</span>今日记录</span></div>
+      ${todayLogs.length===0?'<div class="empty"><div class="emoji">💪</div><div class="text">今天还没运动，动起来吧～</div></div>':
+        todayLogs.map(l=>`<div class="list-item"><div class="li-icon">${this.sportIcon(l.type)}</div><div class="li-content"><div class="li-title">${l.type} · ${l.duration}分钟</div><div class="li-sub">${l.weight?'重量'+l.weight+'kg · ':''}消耗${l.calories||0}kcal · ${l.time}</div></div><div class="li-action" onclick="Fitness.delLog('${l.id}')">🗑</div></div>`).join('')}
+    </div>
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">📅</span>历史记录</span></div>
+      ${allLogs.length===0?'<div class="empty"><div class="emoji">📝</div><div class="text">暂无记录</div></div>':
+        allLogs.map(l=>`<div class="list-item"><div class="li-icon">${this.sportIcon(l.type)}</div><div class="li-content"><div class="li-title">${l.type} · ${l.duration}分钟</div><div class="li-sub">${fmtDate(l.date)} ${l.time} · ${l.calories||0}kcal</div></div></div>`).join('')}
+    </div>`;
+  },
+  sportIcon(t){
+    const m={'跑步':'🏃','游泳':'🏊','瑜伽':'🧘','力量训练':'🏋️','骑车':'🚴','跳绳':'🤸','走路':'🚶','舞蹈':'💃'};
+    return m[t]||'💪';
+  },
+  renderPlan(){
+    const f = Store.get('fitness');
+    const plan = f.body.length>0 ? f.body[0].weight : Store.data.settings.planStartWeight;
+    const goal = Store.data.settings.weightGoal;
+    const period = Store.data.settings.planPeriod;
+    const meals = f.meals.filter(m=>m.date===today());
+    return `
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">🎯</span>减脂计划</span>
+        <span class="more" onclick="Fitness.openPlanModal()">编辑 ⚙</span></div>
+      <div class="stat-row">
+        <div class="stat-box"><div class="sb-val">${plan}</div><div class="sb-label">起始体重kg</div></div>
+        <div class="stat-box"><div class="sb-val">${goal}</div><div class="sb-label">目标体重kg</div></div>
+        <div class="stat-box"><div class="sb-val">${period}</div><div class="sb-label">周期天</div></div>
+      </div>
+      <div style="text-align:center;padding:8px 0;color:var(--pink-deep);font-weight:700">
+        目标减重 ${(plan-goal).toFixed(1)}kg · 坚持就是胜利！
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">🍽️</span>今日饮食</span>
+        <button class="btn btn-sm btn-soft" onclick="Fitness.openMealModal()">+ 记录</button></div>
+      ${['早','中','晚'].map(m=>{
+        const meal = meals.find(x=>x.meal===m);
+        return `<div class="list-item"><div class="li-icon">${{'早':'🌅','中':'☀️','晚':'🌙'}[m]}</div><div class="li-content"><div class="li-title">${m}餐</div><div class="li-sub">${meal?meal.content:'暂无记录'}</div></div>${meal?`<div class="li-action" onclick="Fitness.delMeal('${meal.id}')">🗑</div>`:''}</div>`;
+      }).join('')}
+    </div>`;
+  },
+  renderVideo(){
+    const favs = Store.get('videos').fitnessFav;
+    const [search,setSearch] = [this.videoSearch||'',null];
+    let list = VideoDB.fitness;
+    if(search){
+      list = list.filter(v=>v.title.includes(search)||v.cat.includes(search));
+    }
+    return `
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">📹</span>健身视频</span>
+        <span class="more">收藏 ${favs.length}</span></div>
+      <div class="search-bar">
+        <input type="text" placeholder="搜索有氧/力量/瑜伽..." value="${search}" 
+          oninput="Fitness.videoSearch=this.value" 
+          onkeydown="if(event.key==='Enter')Router.render()">
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        ${['全部','有氧','力量训练','居家减脂','瑜伽'].map(c=>
+          `<button class="btn btn-sm ${search===c?'btn-primary':'btn-soft'}" onclick="Fitness.videoSearch='${c==='全部'?'':c}';Router.render()">${c}</button>`).join('')}
+      </div>
+    </div>
+    ${list.length===0?'<div class="empty"><div class="emoji">🔍</div><div class="text">没有找到相关视频</div></div>':
+      list.map(v=>this.videoCard(v, favs.includes(v.id))).join('')}
+    `;
+  },
+  videoCard(v, fav, module){
+    const favFn = module==='drawing' ? 'Drawing.toggleFav' : 'Fitness.toggleFav';
+    return `<div class="video-card">
+      <a href="${VideoDB.getBiliUrl(v.id)}" target="_blank">
+        <div style="height:120px;background:linear-gradient(135deg,#FFB6C1,#FF8FA3);display:flex;align-items:center;justify-content:center;font-size:48px">${{'有氧':'🏃','力量训练':'🏋️','居家减脂':'🤸','瑜伽':'🧘','素描':'✏️','水彩':'🎨','板绘':'🖌️','插画':'🖼️','厚涂':'🎭'}[v.cat]||'📹'}</div>
+      </a>
+      <div class="video-info">
+        <a href="${VideoDB.getBiliUrl(v.id)}" target="_blank" style="color:inherit"><div class="video-title">${v.title}</div></a>
+        <div class="video-meta">
+          <span class="vm-cat">${v.cat}</span>
+          <span class="vm-fav ${fav?'on':''}" onclick="${favFn}('${v.id}')">${fav?'❤️':'🤍'}</span>
+        </div>
+      </div>
+    </div>`;
+  },
+  toggleFav(id){
+    const v = Store.get('videos');
+    const i = v.fitnessFav.indexOf(id);
+    if(i>=0) v.fitnessFav.splice(i,1); else v.fitnessFav.push(id);
+    Store.set('videos',v); Router.render();
+  },
+  renderBody(){
+    const body = Store.get('fitness').body;
+    const latest = body[body.length-1];
+    return `
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">⚖</span>体重记录</span>
+        <button class="btn btn-sm btn-primary" onclick="Fitness.openBodyModal()">+ 录入</button></div>
+      ${latest?`<div class="stat-row">
+        <div class="stat-box"><div class="sb-val">${latest.weight}</div><div class="sb-label">体重kg</div></div>
+        ${latest.waist?`<div class="stat-box"><div class="sb-val">${latest.waist}</div><div class="sb-label">腰围cm</div></div>`:''}
+        ${latest.fat?`<div class="stat-box"><div class="sb-val">${latest.fat}</div><div class="sb-label">体脂率%</div></div>`:''}
+      </div>`:'<div class="empty"><div class="emoji">⚖</div><div class="text">暂无记录，快录入吧</div></div>'}
+    </div>
+    ${body.length>1?`<div class="card">
+      <div class="card-title"><span><span class="emoji">📈</span>体重曲线</span></div>
+      <div class="chart-wrap"><canvas id="weightChart"></canvas></div>
+    </div>`:''}
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">📋</span>历史记录</span></div>
+      ${body.length===0?'<div class="empty"><div class="emoji">📝</div><div class="text">暂无记录</div></div>':
+        body.slice().reverse().map(b=>`<div class="list-item"><div class="li-icon">⚖</div><div class="li-content"><div class="li-title">${b.weight}kg${b.waist?' · 腰围'+b.waist+'cm':''}${b.fat?' · 体脂'+b.fat+'%':''}</div><div class="li-sub">${fmtFull(b.date)}</div></div><div class="li-action" onclick="Fitness.delBody('${b.id}')">🗑</div></div>`).join('')}
+    </div>`;
+  },
+  openLogModal(){
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">💪 运动打卡</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <div class="form-group">
+        <label class="form-label">运动类型</label>
+        <select class="form-select" id="logType">
+          ${['跑步','游泳','瑜伽','力量训练','骑车','跳绳','走路','舞蹈','其他'].map(t=>`<option value="${t}">${t}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">时长(分钟)</label><input type="number" class="form-input" id="logDuration" placeholder="如 30"></div>
+        <div class="form-group"><label class="form-label">重量(kg)</label><input type="number" class="form-input" id="logWeight" placeholder="可选"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">消耗热量(kcal)</label>
+        <input type="number" class="form-input" id="logCalories" placeholder="如 200">
+      </div>
+      <div class="form-group">
+        <label class="form-label">备注</label>
+        <textarea class="form-textarea" id="logNote" placeholder="可选"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">标签（逗号分隔）</label>
+        <input type="text" class="form-input" id="logTags" placeholder="如 减脂,有氧">
+      </div>
+      <button class="btn btn-primary btn-block" onclick="Fitness.submitLog()">保存打卡</button>
+      <button class="btn btn-soft btn-block" style="margin-top:8px" onclick="Fitness.saveLogToMemo()">保存并存入备忘录</button>`);
+  },
+  submitLog(toMemo){
+    const type=$('#logType').value, dur=parseInt($('#logDuration').value)||0,
+      weight=$('#logWeight').value, cal=parseInt($('#logCalories').value)||0,
+      note=$('#logNote').value, tags=$('#logTags').value;
+    if(!dur){ toast('请输入时长'); return; }
+    const f=Store.get('fitness');
+    const log={id:uid(),date:today(),time:now(),type,duration:dur,weight:weight||null,calories:cal,note,tags:tags?tags.split(',').map(t=>t.trim()):[]};
+    f.logs.push(log); Store.set('fitness',f);
+    if(tags) Tags.addFromStr(tags,'fitness');
+    Modal.closeForce(); toast('打卡成功 💪'); Router.render();
+    if(toMemo) Memo.createFromData('健身记录',`${type} · ${dur}分钟 · ${cal}kcal\n${note}`,tags?f.logs[f.logs.length-1].tags:[],log.id);
+  },
+  saveLogToMemo(){ this.submitLog(true); },
+  delLog(id){
+    if(!confirm('删除这条记录？')) return;
+    const f=Store.get('fitness'); f.logs=f.logs.filter(l=>l.id!==id); Store.set('fitness',f);
+    Router.render();
+  },
+  openBodyModal(){
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">⚖ 体重录入</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <div class="form-group"><label class="form-label">日期</label><input type="date" class="form-input" id="bodyDate" value="${today()}"></div>
+      <div class="form-group"><label class="form-label">体重(kg)</label><input type="number" step="0.1" class="form-input" id="bodyWeight" placeholder="如 58.5"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">腰围(cm)</label><input type="number" step="0.1" class="form-input" id="bodyWaist" placeholder="可选"></div>
+        <div class="form-group"><label class="form-label">体脂率(%)</label><input type="number" step="0.1" class="form-input" id="bodyFat" placeholder="可选"></div>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="Fitness.submitBody()">保存</button>`);
+  },
+  submitBody(){
+    const date=$('#bodyDate').value, w=parseFloat($('#bodyWeight').value),
+      waist=$('#bodyWaist').value, fat=$('#bodyFat').value;
+    if(!w){ toast('请输入体重'); return; }
+    const f=Store.get('fitness');
+    f.body.push({id:uid(),date,weight:w,waist:waist?parseFloat(waist):null,fat:fat?parseFloat(fat):null});
+    Store.set('fitness',f);
+    Modal.closeForce(); toast('录入成功 ⚖'); Router.render();
+  },
+  delBody(id){
+    if(!confirm('删除？')) return;
+    const f=Store.get('fitness'); f.body=f.body.filter(b=>b.id!==id); Store.set('fitness',f);
+    Router.render();
+  },
+  openPlanModal(){
+    const s=Store.data.settings;
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">🎯 减脂计划设置</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <div class="form-group"><label class="form-label">起始体重(kg)</label><input type="number" step="0.1" class="form-input" id="planStart" value="${s.planStartWeight}"></div>
+      <div class="form-group"><label class="form-label">目标体重(kg)</label><input type="number" step="0.1" class="form-input" id="planGoal" value="${s.weightGoal}"></div>
+      <div class="form-group"><label class="form-label">预期周期(天)</label><input type="number" class="form-input" id="planPeriod" value="${s.planPeriod}"></div>
+      <button class="btn btn-primary btn-block" onclick="Fitness.submitPlan()">保存</button>`);
+  },
+  submitPlan(){
+    const s=Store.data.settings;
+    s.planStartWeight=parseFloat($('#planStart').value)||s.planStartWeight;
+    s.weightGoal=parseFloat($('#planGoal').value)||s.weightGoal;
+    s.planPeriod=parseInt($('#planPeriod').value)||s.planPeriod;
+    Store.save(); Modal.closeForce(); toast('计划已更新'); Router.render();
+  },
+  openMealModal(){
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">🍽️ 饮食记录</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <div class="form-group"><label class="form-label">餐次</label>
+        <select class="form-select" id="mealType"><option value="早">早餐</option><option value="中">午餐</option><option value="晚">晚餐</option></select>
+      </div>
+      <div class="form-group"><label class="form-label">内容</label><textarea class="form-textarea" id="mealContent" placeholder="如：全麦面包+鸡蛋+牛奶"></textarea></div>
+      <button class="btn btn-primary btn-block" onclick="Fitness.submitMeal()">保存</button>`);
+  },
+  submitMeal(){
+    const meal=$('#mealType').value, content=$('#mealContent').value;
+    if(!content){ toast('请输入内容'); return; }
+    const f=Store.get('fitness');
+    // 替换当天同餐
+    f.meals = f.meals.filter(m=>!(m.date===today()&&m.meal===meal));
+    f.meals.push({id:uid(),date:today(),meal,content});
+    Store.set('fitness',f); Modal.closeForce(); toast('记录成功'); Router.render();
+  },
+  delMeal(id){
+    const f=Store.get('fitness'); f.meals=f.meals.filter(m=>m.id!==id); Store.set('fitness',f);
+    Router.render();
+  },
+  renderBodyChartAfter(){
+    const body=Store.get('fitness').body;
+    const ctx=$('#weightChart'); if(!ctx||body.length<2) return;
+    if(ctx._chart) ctx._chart.destroy();
+    ctx._chart = new Chart(ctx, {
+      type:'line',
+      data:{labels:body.map(b=>fmtDate(b.date)), datasets:[{label:'体重kg',data:body.map(b=>b.weight),
+        borderColor:'#FF8FA3',backgroundColor:'rgba(255,143,163,0.1)',fill:true,tension:0.3,pointBackgroundColor:'#FF6B8A'}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+        scales:{y:{ticks:{color:'#9B8A92'}},x:{ticks:{color:'#9B8A92'}}}}
+    });
+  }
+};
+
+/* ============================================================
+ * 模块3：绘画学习专区
+ * ============================================================ */
+const Drawing = {
+  tab:'video',
+  render(){
+    return `
+    <div class="page active">
+      <div class="seg-control">
+        <div class="seg-item ${this.tab==='video'?'active':''}" onclick="Drawing.switchTab('video')">📹 教程</div>
+        <div class="seg-item ${this.tab==='palette'?'active':''}" onclick="Drawing.switchTab('palette')">🎨 色卡</div>
+        <div class="seg-item ${this.tab==='insp'?'active':''}" onclick="Drawing.switchTab('insp')">💡 灵感</div>
+      </div>
+      ${this.tab==='video' ? this.renderVideo() : ''}
+      ${this.tab==='palette' ? this.renderPalette() : ''}
+      ${this.tab==='insp' ? this.renderInsp() : ''}
+    </div>`;
+  },
+  switchTab(t){ this.tab=t; Router.render(); },
+  renderVideo(){
+    const favs = Store.get('videos').drawingFav;
+    const search = this.dvSearch||'';
+    let list = VideoDB.drawing;
+    if(search) list = list.filter(v=>v.title.includes(search)||v.cat.includes(search));
+    return `
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">📹</span>绘画教程</span>
+        <span class="more">收藏 ${favs.length}</span></div>
+      <div class="search-bar">
+        <input type="text" placeholder="搜索素描/水彩/板绘..." value="${search}"
+          oninput="Drawing.dvSearch=this.value"
+          onkeydown="if(event.key==='Enter')Router.render()">
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        ${['全部','素描','水彩','板绘','插画','厚涂'].map(c=>
+          `<button class="btn btn-sm ${search===c?'btn-primary':'btn-soft'}" onclick="Drawing.dvSearch='${c==='全部'?'':c}';Router.render()">${c}</button>`).join('')}
+      </div>
+    </div>
+    ${list.length===0?'<div class="empty"><div class="emoji">🔍</div><div class="text">没有找到相关教程</div></div>':
+      list.map(v=>Fitness.videoCard(v, favs.includes(v.id), 'drawing')).join('')}
+    `;
+  },
+  toggleFav(id){
+    const v=Store.get('videos');
+    const i=v.drawingFav.indexOf(id);
+    if(i>=0) v.drawingFav.splice(i,1); else v.drawingFav.push(id);
+    Store.set('videos',v); Router.render();
+  },
+  renderPalette(){
+    const custom = Store.get('palette').custom;
+    return `
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">🎨</span>内置色卡</span>
+        <button class="btn btn-sm btn-soft" onclick="Drawing.exportPalette()">📤 导出</button></div>
+      ${Object.entries(Palettes).map(([name,colors])=>`
+        <div class="palette-section">
+          <h4>${name}</h4>
+          <div class="color-strip">
+            ${colors.map(c=>`<div class="color-cell" style="background:${c}" onclick="Drawing.copyColor('${c}')"><div class="cc-hex">${c}</div></div>`).join('')}
+          </div>
+        </div>`).join('')}
+    </div>
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">✨</span>取色器</span></div>
+      <p style="font-size:12px;color:var(--text-light);margin-bottom:8px">上传图片或使用色板取色</p>
+      <input type="file" accept="image/*" onchange="Drawing.loadPickerImage(event)" style="margin-bottom:8px">
+      <div class="color-picker-area" id="pickerArea" style="display:none">
+        <canvas id="pickerCanvas" onclick="Drawing.pickColor(event)"></canvas>
+      </div>
+      <div class="color-preview" id="colorPreview" style="display:none"></div>
+      <button class="btn btn-soft btn-block" id="saveColorBtn" style="display:none;margin-top:8px" onclick="Drawing.savePickedColor()">保存到自定义色卡</button>
+    </div>
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">💫</span>自定义色卡</span>
+        <button class="btn btn-sm btn-primary" onclick="Drawing.openColorInput()">+ 添加</button></div>
+      ${custom.length===0?'<div class="empty"><div class="emoji">🎨</div><div class="text">暂无自定义色卡</div></div>':
+        `<div class="color-strip">${custom.map((c,i)=>`<div class="color-cell" style="background:${c}" onclick="Drawing.copyColor('${c}')" oncontextmenu="Drawing.delCustomColor(${i});return false"><div class="cc-hex">${c}</div></div>`).join('')}</div>
+        <p style="font-size:11px;color:var(--text-muted);margin-top:4px">长按可删除</p>`}
+    </div>`;
+  },
+  loadPickerImage(e){
+    const file=e.target.files[0]; if(!file) return;
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      const img=new Image();
+      img.onload=()=>{
+        const canvas=$('#pickerCanvas');
+        const area=$('#pickerArea');
+        area.style.display='block';
+        canvas.width=img.width; canvas.height=img.height;
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(img,0,0);
+        Drawing._pickerCtx=ctx;
+        $('#colorPreview').style.display='flex';
+        $('#saveColorBtn').style.display='flex';
+      };
+      img.src=ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  },
+  pickColor(e){
+    const canvas=$('#pickerCanvas');
+    const rect=canvas.getBoundingClientRect();
+    const x=Math.round((e.clientX-rect.left)*(canvas.width/rect.width));
+    const y=Math.round((e.clientY-rect.top)*(canvas.height/rect.height));
+    const px=this._pickerCtx.getImageData(x,y,1,1).data;
+    const hex='#'+[px[0],px[1],px[2]].map(c=>c.toString(16).padStart(2,'0')).join('').toUpperCase();
+    const pv=$('#colorPreview');
+    pv.style.background=hex; pv.textContent=hex;
+    this._pickedColor=hex;
+  },
+  savePickedColor(){
+    if(!this._pickedColor){ toast('请先取色'); return; }
+    const p=Store.get('palette'); p.custom.push(this._pickedColor); Store.set('palette',p);
+    toast('已保存'); Router.render();
+  },
+  openColorInput(){
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">添加颜色</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <div class="form-group">
+        <label class="form-label">选择颜色</label>
+        <input type="color" id="colorInput" value="#FFB6C1" style="width:100%;height:60px;border:none;border-radius:12px">
+      </div>
+      <button class="btn btn-primary btn-block" onclick="Drawing.submitColorInput()">添加到色卡</button>`);
+  },
+  submitColorInput(){
+    const c=$('#colorInput').value.toUpperCase();
+    const p=Store.get('palette'); p.custom.push(c); Store.set('palette',p);
+    Modal.closeForce(); toast('已添加'); Router.render();
+  },
+  delCustomColor(i){
+    if(!confirm('删除这个颜色？')) return;
+    const p=Store.get('palette'); p.custom.splice(i,1); Store.set('palette',p);
+    Router.render();
+  },
+  copyColor(c){
+    if(navigator.clipboard){ navigator.clipboard.writeText(c); toast(`已复制 ${c}`); }
+    else toast(c);
+  },
+  exportPalette(){
+    const all={...Palettes, '自定义':Store.get('palette').custom};
+    let html='<div id="exportArea" style="padding:20px;background:#fff">';
+    html+='<h2 style="color:#FF6B8A;margin-bottom:16px">🎨 梨子工作台 · 色卡合集</h2>';
+    Object.entries(all).forEach(([name,colors])=>{
+      html+=`<h3 style="color:#5A4A52;margin:12px 0 8px">${name}</h3>`;
+      html+='<div style="display:flex;height:50px;border-radius:8px;overflow:hidden;margin-bottom:12px">';
+      colors.forEach(c=>{html+=`<div style="flex:1;background:${c};display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px"><span style="font-size:9px;color:rgba(255,255,255,0.9);font-weight:600">${c}</span></div>`});
+      html+='</div>';
+    });
+    html+='</div>';
+    const div=document.createElement('div'); div.innerHTML=html; div.style.position='fixed';div.style.left='-9999px';
+    document.body.appendChild(div);
+    html2canvas(div.querySelector('#exportArea')).then(canvas=>{
+      const a=document.createElement('a'); a.download='pear_palette.png'; a.href=canvas.toDataURL(); a.click();
+      document.body.removeChild(div); toast('色卡已导出为图片');
+    });
+  },
+  renderInsp(){
+    const insp = Store.get('inspiration');
+    const search = this.inspSearch||'';
+    let list = insp.slice().reverse();
+    if(search) list = list.filter(i=>i.note.includes(search)||(i.tags||[]).some(t=>t.includes(search)));
+    return `
+    <div class="card">
+      <div class="card-title"><span><span class="emoji">💡</span>灵感素材库</span>
+        <button class="btn btn-sm btn-primary" onclick="Drawing.openInspModal()">+ 上传</button></div>
+      <div class="search-bar">
+        <input type="text" placeholder="搜索标签或备注..." value="${search}"
+          oninput="Drawing.inspSearch=this.value"
+          onkeydown="if(event.key==='Enter')Router.render()">
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        ${['全部','人物','风景','服饰','构图'].map(c=>
+          `<button class="btn btn-sm ${search===c?'btn-primary':'btn-soft'}" onclick="Drawing.inspSearch='${c==='全部'?'':c}';Router.render()">${c}</button>`).join('')}
+      </div>
+    </div>
+    ${list.length===0?'<div class="empty"><div class="emoji">💡</div><div class="text">还没有灵感素材，上传第一张吧～</div></div>':
+      `<div class="insp-grid">${list.map(i=>`
+        <div class="insp-card">
+          <img src="${i.img}" onclick="Drawing.viewInsp('${i.id}')">
+          <div class="ic-info">
+            <div class="ic-note">${i.note||'无备注'}</div>
+            <div class="ic-tags">${(i.tags||[]).map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+            <div style="display:flex;justify-content:space-between;margin-top:6px">
+              <span style="font-size:10px;color:var(--text-muted)">${fmtDate(i.date)}</span>
+              <span onclick="Drawing.delInsp('${i.id}')" style="font-size:14px">🗑</span>
+            </div>
+          </div>
+        </div>`).join('')}</div>`}
+    `;
+  },
+  openInspModal(){
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">💡 上传灵感素材</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <div class="form-group">
+        <label class="form-label">图片</label>
+        <input type="file" accept="image/*" id="inspFile" onchange="Drawing.previewInsp(event)">
+        <div id="inspPreview" style="margin-top:8px"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">标签（逗号分隔）</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+          ${['人物','风景','服饰','构图'].map(t=>`<button class="btn btn-sm btn-soft" onclick="Drawing.addInspTag('${t}')">${t}</button>`).join('')}
+        </div>
+        <input type="text" class="form-input" id="inspTags" placeholder="如：人物,动态">
+      </div>
+      <div class="form-group">
+        <label class="form-label">灵感备注</label>
+        <textarea class="form-textarea" id="inspNote" placeholder="记录你的灵感想法..."></textarea>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="Drawing.submitInsp()">保存</button>
+      <button class="btn btn-soft btn-block" style="margin-top:8px" onclick="Drawing.submitInspToMemo()">保存并复制备注到备忘录</button>`);
+    this._inspTags=[]; this._inspImg=null;
+  },
+  previewInsp(e){
+    const file=e.target.files[0]; if(!file) return;
+    if(file.size>500000){ toast('图片过大，请选小于500KB的'); return; }
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      this._inspImg=ev.target.result;
+      $('#inspPreview').innerHTML=`<img src="${ev.target.result}" style="width:100%;border-radius:12px">`;
+    };
+    reader.readAsDataURL(file);
+  },
+  addInspTag(t){
+    if(!this._inspTags.includes(t)) this._inspTags.push(t);
+    $('#inspTags').value=this._inspTags.join(',');
+  },
+  submitInsp(toMemo){
+    if(!this._inspImg){ toast('请选择图片'); return; }
+    const tags=$('#inspTags').value; const note=$('#inspNote').value;
+    const tagArr = tags ? tags.split(',').map(t=>t.trim()).filter(Boolean) : [];
+    const insp={id:uid(),img:this._inspImg,tags:tagArr,note,date:today()};
+    const list=Store.get('inspiration'); list.push(insp); Store.set('inspiration',list);
+    if(tags) Tags.addFromStr(tags,'drawing');
+    Modal.closeForce(); toast('保存成功 💡'); Router.render();
+    if(toMemo) Memo.createFromData('绘画灵感',note||'灵感素材',tagArr,insp.id);
+  },
+  submitInspToMemo(){ this.submitInsp(true); },
+  delInsp(id){
+    if(!confirm('删除这个灵感？')) return;
+    let list=Store.get('inspiration'); list=list.filter(i=>i.id!==id); Store.set('inspiration',list);
+    Router.render();
+  },
+  viewInsp(id){
+    const i=Store.get('inspiration').find(x=>x.id===id);
+    if(!i) return;
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">💡 灵感详情</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <img src="${i.img}" style="width:100%;border-radius:12px;margin-bottom:12px">
+      <div style="margin-bottom:8px">${(i.tags||[]).map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+      <p style="font-size:14px;line-height:1.6;color:var(--text)">${i.note||'无备注'}</p>
+      <p style="font-size:12px;color:var(--text-light);margin-top:8px">${fmtFull(i.date)}</p>
+      <button class="btn btn-soft btn-block" style="margin-top:12px" onclick="Drawing.copyInspNoteToMemo('${i.id}')">📝 复制备注到备忘录</button>`);
+  },
+  copyInspNoteToMemo(id){
+    const i=Store.get('inspiration').find(x=>x.id===id);
+    if(!i) return;
+    Memo.createFromData('绘画灵感',i.note||'灵感素材',i.tags||[],i.id);
+    Modal.closeForce(); toast('已复制到备忘录');
+  }
+};
+
+/* ============================================================
+ * 模块4：通用备忘录
+ * ============================================================ */
+const Memo = {
+  folder:'f1',
+  render(){
+    const memo=Store.get('memo');
+    const folders=memo.folders;
+    let notes=memo.notes.filter(n=>n.folderId===this.folder);
+    const search=this.memoSearch||'';
+    if(search) notes=notes.filter(n=>n.title.includes(search)||n.content.includes(search)||(n.tags||[]).some(t=>t.includes(search)));
+    notes=notes.slice().reverse();
+    return `
+    <div class="page active">
+      <div class="search-bar">
+        <input type="text" placeholder="搜索笔记..." value="${search}"
+          oninput="Memo.memoSearch=this.value"
+          onkeydown="if(event.key==='Enter')Router.render()">
+      </div>
+      <div class="folder-bar">
+        ${folders.map(f=>`<div class="folder-chip ${this.folder===f.id?'active':''}" onclick="Memo.folder='${f.id}';Router.render()">${f.name}</div>`).join('')}
+        <div class="folder-chip" onclick="Memo.openFolderModal()" style="background:var(--pink-bg);color:var(--text-light)">+ 文件夹</div>
+      </div>
+      ${notes.length===0?'<div class="empty"><div class="emoji">📝</div><div class="text">暂无笔记，点击+新建</div></div>':
+        notes.map(n=>this.noteCard(n)).join('')}
+    </div>`;
+  },
+  noteCard(n){
+    const todoCount=(n.todos||[]).length;
+    const todoDone=(n.todos||[]).filter(t=>t.done).length;
+    return `<div class="note-item" onclick="Memo.openNoteDetail('${n.id}')">
+      <div class="ni-title">${n.title||'无标题'} ${n.linkedId?'<span class="link-badge">🔗关联</span>':''}</div>
+      <div class="ni-preview">${n.content||'无内容'}</div>
+      <div class="ni-meta">
+        ${todoCount?`<span class="tag">✅ ${todoDone}/${todoCount}</span>`:''}
+        ${(n.tags||[]).map(t=>`<span class="tag">${t}</span>`).join('')}
+        <span style="font-size:11px;color:var(--text-muted);margin-left:auto">${fmtDate(n.date)}</span>
+      </div>
+    </div>`;
+  },
+  openNoteModal(id){
+    const n = id ? Store.get('memo').notes.find(x=>x.id===id) : null;
+    const folders=Store.get('memo').folders;
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">${id?'编辑笔记':'新建笔记'}</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <div class="form-group"><label class="form-label">标题</label><input type="text" class="form-input" id="noteTitle" value="${n?n.title:''}" placeholder="笔记标题"></div>
+      <div class="form-group"><label class="form-label">内容</label><textarea class="form-textarea" id="noteContent" rows="5" placeholder="写点什么...">${n?n.content:''}</textarea></div>
+      <div class="form-group"><label class="form-label">文件夹</label>
+        <select class="form-select" id="noteFolder">${folders.map(f=>`<option value="${f.id}" ${n&&n.folderId===f.id?'selected':''}>${f.name}</option>`).join('')}</select>
+      </div>
+      <div class="form-group"><label class="form-label">标签（逗号分隔）</label><input type="text" class="form-input" id="noteTags" value="${n?(n.tags||[]).join(','):''}" placeholder="如：重要,想法"></div>
+      <div class="form-group"><label class="form-label">待办清单（每行一项）</label><textarea class="form-textarea" id="noteTodos" rows="3" placeholder="买牛奶&#10;交报告">${n?(n.todos||[]).map(t=>t.text).join('\n'):''}</textarea></div>
+      <button class="btn btn-primary btn-block" onclick="Memo.submitNote('${id||''}')">保存</button>
+      ${id?`<button class="btn btn-soft btn-block" style="margin-top:8px" onclick="Memo.exportNotePdf('${id}')">📤 导出PDF</button>
+      <button class="btn btn-outline btn-block" style="margin-top:8px;color:#C0392B;border-color:#C0392B" onclick="Memo.delNote('${id}')">删除笔记</button>`:''}`);
+  },
+  submitNote(id){
+    const title=$('#noteTitle').value, content=$('#noteContent').value,
+      folderId=$('#noteFolder').value, tagsStr=$('#noteTags').value,
+      todosStr=$('#noteTodos').value;
+    const tags = tagsStr ? tagsStr.split(',').map(t=>t.trim()).filter(Boolean) : [];
+    const todos = todosStr ? todosStr.split('\n').filter(Boolean).map(t=>({id:uid(),text:t.trim(),done:false})) : [];
+    const memo=Store.get('memo');
+    if(id){
+      const n=memo.notes.find(x=>x.id===id);
+      if(n){ n.title=title; n.content=content; n.folderId=folderId; n.tags=tags;
+        // 保留已有todo状态
+        const oldTodos=n.todos||[];
+        n.todos=todos.map(nt=>{const old=oldTodos.find(ot=>ot.text===nt.text);return old?{...nt,done:old.done}:nt;});
+      }
+    } else {
+      memo.notes.push({id:uid(),title,content,folderId,tags,todos,date:today()});
+    }
+    Store.set('memo',memo);
+    if(tagsStr) Tags.addFromStr(tagsStr,'memo');
+    Modal.closeForce(); toast('保存成功'); Router.render();
+  },
+  openNoteDetail(id){
+    const n=Store.get('memo').notes.find(x=>x.id===id);
+    if(!n) return;
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">${n.title||'无标题'}</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <div style="margin-bottom:8px">${(n.tags||[]).map(t=>`<span class="tag">${t}</span>`).join('')}</div>
+      <div style="font-size:14px;line-height:1.7;color:var(--text);white-space:pre-wrap;margin-bottom:12px">${n.content||'无内容'}</div>
+      ${(n.todos||[]).length?`<div class="card-title" style="margin-top:12px"><span><span class="emoji">📋</span>待办清单</span></div>
+        ${(n.todos||[]).map(t=>`<div class="todo-item"><div class="todo-check ${t.done?'done':''}" onclick="Memo.toggleTodo('${id}','${t.id}')">${t.done?'✓':''}</div><div class="todo-text ${t.done?'done':''}">${t.text}</div></div>`).join('')}`:''}
+      ${n.linkedId?`<div class="banner banner-info" style="margin-top:12px">🔗 此笔记关联其他模块数据</div>`:''}
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <button class="btn btn-primary" style="flex:1" onclick="Memo.openNoteModal('${id}')">编辑</button>
+        <button class="btn btn-soft" onclick="Memo.exportNotePdf('${id}')">📤PDF</button>
+      </div>`);
+  },
+  toggleTodo(noteId,todoId){
+    const memo=Store.get('memo');
+    const n=memo.notes.find(x=>x.id===noteId);
+    if(n){const t=n.todos.find(x=>x.id===todoId); if(t){t.done=!t.done; Store.set('memo',memo);}}
+    Modal.closeForce(); this.openNoteDetail(noteId);
+  },
+  delNote(id){
+    if(!confirm('确定删除这条笔记？')) return;
+    const memo=Store.get('memo'); memo.notes=memo.notes.filter(n=>n.id!==id); Store.set('memo',memo);
+    Modal.closeForce(); toast('已删除'); Router.render();
+  },
+  openFolderModal(){
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">新建文件夹</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <div class="form-group"><input type="text" class="form-input" id="folderName" placeholder="文件夹名称"></div>
+      <button class="btn btn-primary btn-block" onclick="Memo.submitFolder()">创建</button>`);
+  },
+  submitFolder(){
+    const name=$('#folderName').value;
+    if(!name){ toast('请输入名称'); return; }
+    const memo=Store.get('memo'); memo.folders.push({id:uid(),name}); Store.set('memo',memo);
+    Modal.closeForce(); toast('已创建'); Router.render();
+  },
+  createFromData(title,content,tags,linkedId){
+    const memo=Store.get('memo');
+    memo.notes.push({id:uid(),title,content,folderId:'f2',tags:tags||[],todos:[],date:today(),linkedId:linkedId||null});
+    Store.set('memo',memo);
+    toast('已存入备忘录 📝');
+  },
+  exportNotePdf(id){
+    const n=Store.get('memo').notes.find(x=>x.id===id);
+    if(!n) return;
+    const {jsPDF}=window.jspdf;
+    const doc=new jsPDF();
+    doc.setFontSize(20); doc.setTextColor(255,107,138); doc.text(n.title||'无标题',20,30);
+    doc.setFontSize(12); doc.setTextColor(90,74,82);
+    doc.text(`日期: ${fmtFull(n.date)}`,20,42);
+    if((n.tags||[]).length) doc.text(`标签: ${n.tags.join(', ')}`,20,52);
+    const lines=doc.splitTextToSize(n.content||'',170);
+    doc.text(lines,20,65);
+    if((n.todos||[]).length){
+      let y=65+lines.length*7+10;
+      doc.setFontSize(14); doc.text('待办清单:',20,y); y+=8;
+      doc.setFontSize(12);
+      n.todos.forEach(t=>{ doc.text(`${t.done?'[x]':'[ ]'} ${t.text}`,25,y); y+=7;});
+    }
+    doc.save(`pear_note_${n.title||'untitled'}.pdf`);
+    toast('已导出PDF');
+  }
+};
+
+/* ============================================================
+ * 标签系统
+ * ============================================================ */
+const Tags = {
+  render(){
+    const tags=Store.get('tags');
+    const search=this.tagSearch||'';
+    let results=[];
+    if(search){
+      // 跨模块搜索
+      const water=Store.get('water'); const poop=Store.get('poop');
+      const fitness=Store.get('fitness'); const insp=Store.get('inspiration');
+      const memo=Store.get('memo');
+      fitness.logs.filter(l=>(l.tags||[]).some(t=>t.includes(search))).forEach(l=>{
+        results.push({type:'健身',title:`${l.type} · ${l.duration}分钟`,sub:fmtDate(l.date),id:l.id,link:'fitness'});
+      });
+      insp.filter(i=>(i.tags||[]).some(t=>t.includes(search))).forEach(i=>{
+        results.push({type:'灵感',title:i.note||'灵感素材',sub:fmtDate(i.date),id:i.id,link:'drawing'});
+      });
+      memo.notes.filter(n=>(n.tags||[]).some(t=>t.includes(search))).forEach(n=>{
+        results.push({type:'笔记',title:n.title,sub:fmtDate(n.date),id:n.id,link:'memo'});
+      });
+    }
+    return `
+    <div class="page active">
+      <div class="card">
+        <div class="card-title"><span><span class="emoji">🏷️</span>全局标签</span></div>
+        <div class="search-bar">
+          <input type="text" placeholder="输入标签跨模块搜索..." value="${search}"
+            oninput="Tags.tagSearch=this.value"
+            onkeydown="if(event.key==='Enter')Router.render()">
+        </div>
+        ${tags.length===0?'<div class="empty"><div class="emoji">🏷️</div><div class="text">暂无标签，在各模块添加标签后这里会显示</div></div>':
+          `<div class="tag-selector">${tags.map(t=>`<span class="tag-opt ${search===t.name?'selected':''}" onclick="Tags.tagSearch='${t.name}';Router.render()">${t.name} (${t.module})</span>`).join('')}</div>`}
+      </div>
+      ${search?`<div class="card">
+        <div class="card-title"><span><span class="emoji">🔍</span>搜索结果 (${results.length})</span></div>
+        ${results.length===0?'<div class="empty"><div class="emoji">🔍</div><div class="text">没有找到相关内容</div></div>':
+          results.map(r=>`<div class="list-item" onclick="Router.go('${r.link}')"><div class="li-icon">${{'健身':'💪','灵感':'💡','笔记':'📝'}[r.type]}</div><div class="li-content"><div class="li-title">${r.title}</div><div class="li-sub">${r.type} · ${r.sub}</div></div></div>`).join('')}
+      </div>`:''}
+    </div>`;
+  },
+  addFromStr(str,module){
+    const tags=Store.get('tags');
+    str.split(',').map(t=>t.trim()).filter(Boolean).forEach(name=>{
+      if(!tags.find(t=>t.name===name)) tags.push({name,module});
+    });
+    Store.set('tags',tags);
+  }
+};
+
+/* ============================================================
+ * 设置
+ * ============================================================ */
+const Settings = {
+  render(){
+    const s=Store.data.settings;
+    return `
+    <div class="page active">
+      <div class="card">
+        <div class="card-title"><span><span class="emoji">🔒</span>隐私设置</span></div>
+        <div class="setting-row">
+          <div><div class="sr-label">密码锁</div><div class="sr-desc">进入身体打卡模块需密码</div></div>
+          <div class="switch ${s.passwordHash?'on':''}" onclick="Settings.togglePassword()"></div>
+        </div>
+        ${s.passwordHash?`<div class="setting-row" onclick="Settings.changePassword()"><div class="sr-label">修改密码</div><div class="li-action">›</div></div>`:''}
+      </div>
+      <div class="card">
+        <div class="card-title"><span><span class="emoji">💧</span>喝水提醒</span></div>
+        <div class="setting-row">
+          <div><div class="sr-label">缺水提醒</div><div class="sr-desc">超过2小时未喝水时提醒</div></div>
+          <div class="switch ${s.waterRemind?'on':''}" onclick="Settings.toggle('waterRemind')"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span><span class="emoji">📤</span>数据管理</span></div>
+        <div class="setting-row" onclick="Export.all()">
+          <div><div class="sr-label">导出全部数据</div><div class="sr-desc">导出JSON备份文件</div></div>
+          <div class="li-action">›</div>
+        </div>
+        <div class="setting-row" onclick="Export.importData()">
+          <div><div class="sr-label">导入数据</div><div class="sr-desc">从JSON备份恢复</div></div>
+          <div class="li-action">›</div>
+        </div>
+        <div class="setting-row" onclick="Export.waterPdf()">
+          <div><div class="sr-label">导出饮水记录PDF</div></div>
+          <div class="li-action">›</div>
+        </div>
+        <div class="setting-row" onclick="Export.clearAll()" style="color:#C0392B">
+          <div><div class="sr-label" style="color:#C0392B">清空所有数据</div></div>
+          <div class="li-action">›</div>
+        </div>
+      </div>
+      <div class="card" style="text-align:center">
+        <div style="width:80px;height:80px;margin:0 auto 8px">${RABBIT_SVG}</div>
+        <div style="font-weight:700;color:var(--pink-deep)">梨子工作台 🍐</div>
+        <div style="font-size:12px;color:var(--text-light);margin-top:4px">v1.0 · 用心生活每一天</div>
+      </div>
+    </div>`;
+  },
+  togglePassword(){
+    const s=Store.data.settings;
+    if(s.passwordHash){
+      if(confirm('关闭密码锁？')){ s.passwordHash=''; Store.save(); Router.render(); }
+    } else {
+      this.changePassword(true);
+    }
+  },
+  async changePassword(first){
+    Modal.open(`
+      <div class="modal-header"><div class="modal-title">设置密码</div><div class="modal-close" onclick="Modal.closeForce()">✕</div></div>
+      <p style="font-size:12px;color:var(--text-light);margin-bottom:12px">设置4位数字密码</p>
+      <div class="pin-input" id="setPinDots">
+        <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+      </div>
+      <div class="pin-pad">
+        ${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="pin-key" onclick="Settings.pinInput('${n}')">${n}</button>`).join('')}
+        <button class="pin-key" onclick="Settings.pinClear()">清</button>
+        <button class="pin-key" onclick="Settings.pinInput('0')">0</button>
+        <button class="pin-key" onclick="Settings.pinBack()">⌫</button>
+      </div>`);
+    this._setPinBuf='';
+  },
+  pinBuf:'',
+  async pinInput(n){
+    this._setPinBuf=(this._setPinBuf||'')+n;
+    this.updateSetPinDots();
+    if(this._setPinBuf.length===4){
+      Store.data.settings.passwordHash=await sha256(this._setPinBuf);
+      Store.save();
+      Modal.closeForce(); toast('密码已设置'); Router.render();
+    }
+  },
+  pinBack(){ this._setPinBuf=(this._setPinBuf||'').slice(0,-1); this.updateSetPinDots(); },
+  pinClear(){ this._setPinBuf=''; this.updateSetPinDots(); },
+  updateSetPinDots(){
+    $$('#setPinDots .pin-dot').forEach((d,i)=>d.classList.toggle('filled', i<(this._setPinBuf||'').length));
+  },
+  toggle(key){
+    Store.data.settings[key]=!Store.data.settings[key]; Store.save(); Router.render();
+  }
+};
+
+/* ============================================================
+ * 数据导出
+ * ============================================================ */
+const Export = {
+  all(){
+    const data=JSON.stringify(Store.data,null,2);
+    const blob=new Blob([data],{type:'application/json'});
+    const a=document.createElement('a'); a.download=`pear_backup_${today()}.json`; a.href=URL.createObjectURL(blob); a.click();
+    toast('已导出备份');
+  },
+  importData(){
+    const input=document.createElement('input'); input.type='file'; input.accept='.json';
+    input.onchange=e=>{
+      const file=e.target.files[0]; if(!file) return;
+      const reader=new FileReader();
+      reader.onload=ev=>{
+        try{
+          const data=JSON.parse(ev.target.result);
+          Store.data=data; Store.save(); toast('导入成功'); Router.render();
+        }catch(err){ toast('导入失败，文件格式错误'); }
+      };
+      reader.readAsText(file);
+    };
+    input.click();
+  },
+  waterPdf(){
+    const {jsPDF}=window.jspdf;
+    const doc=new jsPDF();
+    const water=Store.get('water');
+    doc.setFontSize(18); doc.setTextColor(255,107,138); doc.text('Pear Workbench - Water Records',14,20);
+    doc.setFontSize(10); doc.setTextColor(90,74,82);
+    doc.text(`Date: ${fmtFull(today())}  Total: ${water.length} records`,14,30);
+    let y=40;
+    water.slice().reverse().forEach(w=>{
+      if(y>280){doc.addPage();y=20;}
+      doc.text(`${w.date} ${w.time}  -  ${w.amount}ml`,14,y); y+=7;
+    });
+    doc.save(`pear_water_${today()}.pdf`);
+    toast('已导出PDF');
+  },
+  clearAll(){
+    if(!confirm('确定清空所有数据？此操作不可恢复！')) return;
+    if(!confirm('再次确认：将删除所有打卡、笔记、灵感等数据！')) return;
+    localStorage.removeItem(Store.KEY);
+    Store.init(); toast('已清空'); Router.render();
+  }
+};
+
+/* ============================================================
+ * 缺水提醒定时器
+ * ============================================================ */
+setInterval(()=>{
+  if(Router.current==='home' || Router.current==='body'){
+    const s=Store.data.settings;
+    if(!s.waterRemind) return;
+    const water=Store.get('water');
+    const todayList=water.filter(w=>w.date===today());
+    if(todayList.length>0){
+      const last=todayList[todayList.length-1];
+      const lastTime=new Date(last.date+'T'+last.time).getTime();
+      if(Date.now()-lastTime>2*3600*1000){
+        if(!Store._notified){ toast('💧 该喝水啦～已2小时没喝水了'); Store._notified=true; }
+      }
+    }
+  }
+}, 60000);
+
+/* ============================================================
+ * 注册路由
+ * ============================================================ */
+Router.reg('home', ()=>Home.render());
+Router.reg('body', ()=>Body.render());
+Router.reg('body_after', ()=>{ if(Body.tab==='stat') Body.renderWaterChartAfter(); });
+Router.reg('fitness', ()=>Fitness.render());
+Router.reg('fitness_after', ()=>{ if(Fitness.tab==='body') Fitness.renderBodyChartAfter(); });
+Router.reg('drawing', ()=>Drawing.render());
+Router.reg('memo', ()=>Memo.render());
+Router.reg('tags', ()=>Tags.render());
+Router.reg('settings', ()=>Settings.render());
+
+/* ===== 初始化 ===== */
+Store.init();
+Router.render();
+
+/* ===== 注册 Service Worker（PWA 离线可用） ===== */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(reg => console.log('SW registered:', reg.scope))
+      .catch(err => console.log('SW registration failed:', err));
+  });
+}
+</script>
+</body>
+</html>
